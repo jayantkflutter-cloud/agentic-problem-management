@@ -1,45 +1,41 @@
 # Benchmark results
 
-"Found" means a candidate with at least 70% of the problem's incidents and at least 80% precision.
-All environments are regenerated exactly from profile and seed.
+## Status: detection and triage results are withdrawn pending a re-run
 
-## Detection and root cause
+An audit of this repository found that the synthetic data gave away which tickets belonged to planted problems:
 
-| Profile, seeds | Problems found | Root cause correct | No-cause cases handled | Note |
-|---|---|---|---|---|
-| easy, 42 | 3 of 3 | not run | none | first run |
-| hard, 1-3 (first attempt) | 14 of 15 | not run | none | mean recall 94% |
-| hard, 1-3 (with `find_siblings`) | 15 of 15 | not run | none | tool was added after seeing the misses, so these seeds are tuned on |
-| hard, 4-8 (held out) | 25 of 25 | 25 of 25 | none | |
-| hard2, 11-13 | 18 of 18 | 15 of 15 | 3 of 3 | |
-| hard3, 31 | 10 of 10 | 8 of 8 | 2 of 2 | decoy changes explain themselves |
-| hard4, 41 | 12 of 12 | 10 of 10 | 2 of 2 | vague decoys, missing CMDB link |
+- every planted ticket had `resolution_code = "Workaround"` and no noise ticket did;
+- affected-user count separated the two just as cleanly;
+- only planted tickets were ever P2.
 
-No run picked a decoy change as a cause.
+The agents could see these fields, and the saved runs show the Pattern Detective citing priority and affected users.
+The month-end scenario also logged errors before the job that causes them had started (the Critic agent caught this).
 
-## Critic (hard4, seed 41)
+Both are fixed in the generator, and `tests/test_no_leaks.py` guards against their return. Priority also changed, to
+include business impact. **The agents have not been re-run on the fixed data**, so there are no current scores.
 
-| Input | Approved | Revise | Reject |
+## What a simple rule scores on the fixed data
+
+Grouping tickets by CI or wording, filtered by affected users or resolution code, now finds 0 of the planted
+problems on every profile tried (easy, hard, hard2, hard3, hard4). Detection therefore needs reading the tickets.
+
+## Earlier results, on the leaked data (do not quote)
+
+| Profile, seeds | Problems found | Root cause correct | No-cause cases handled |
 |---|---|---|---|
-| 12 correct RCAs | 8 | 4 | 0 |
-| 8 deliberately wrong RCAs | 0 | 0 | 8 |
+| hard, 4-8 | 25 of 25 | 25 of 25 | none |
+| hard2, 11-13 | 18 of 18 | 15 of 15 | 3 of 3 |
+| hard3, 31 | 10 of 10 | 8 of 8 | 2 of 2 |
+| hard4, 41 | 12 of 12 | 10 of 10 | 2 of 2 |
 
-The four "revise" verdicts point at real gaps. Two were checked against the logs:
+On hard4 the Critic approved 8 of 12 correct root cause reports, asked for revision on 4, and rejected 8 of 8
+deliberately wrong ones. The model used was not recorded in these runs; it is now.
 
-- **ERP order saving:** the RCA said lock waits came before pool exhaustion on one day. They did on 8 of 10.
-- **Month end:** the first errors are logged before the blamed job's "started" line on all three days. This is a flaw
-  in the data generator: the planted cause and its log timing disagree. The Investigator missed it and the Critic did
-  not. It is not fixed yet.
+Root cause is less exposed to the leak than detection: picking the newest change before the first incident was right
+in only 2 of 5 to 8 of 10 cases, which the Investigator beat. It could still see the leaked fields.
 
-The other two say the link between the change and the symptom is assumed rather than shown (file share, VPN DNS).
+## Limits that remain
 
-## How much to trust this
-
-- Synthetic data, with the generator, scorer and agents written by the same person. Scores near 100% mostly mean the
-  benchmark is not hard enough to separate good from very good.
-- The hardest profiles have one to three seeds.
-- The wrong RCAs are easier to spot than a real mistake: each has a single hypothesis, a one-line "five whys" and no
-  open questions.
+- The generator, scorer and agents have one author.
+- The wrong reports used to test the Critic are easier to spot than real mistakes.
 - The real cause usually has a descriptive change record while decoys may be vague.
-- The hard4 investigations ran before two later changes: a note to the Investigator about its tools, and a verifier
-  fix. The verifier had wrongly marked one true CMDB quote as unverified.

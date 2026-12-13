@@ -64,7 +64,16 @@ CMDB = [
     {"ci": "wifi-ctrl-01", "type": "network", "service": "Wireless", "owner": "Network Operations", "depends_on": []},
     {"ci": "laptop-fleet", "type": "endpoint", "service": "End User Computing", "owner": "End User Computing", "depends_on": []},
 ]
-_GROUP_BY_CI = {c["ci"]: c["owner"] for c in CMDB}
+# Business view of each service: "core" functions matter more than ticket volume suggests, and some carry deadlines.
+_CORE = {"vpn-gw-01", "idp-01", "mail-gw-01", "erp-app-01", "erp-db-01", "crm-app-01", "api-gw-01"}
+_DEADLINE_DRIVEN = {"erp-app-01", "erp-db-01"}  # month-end close
+
+
+_CATEGORY = {
+    "vpn-gw-01": "Network", "fw-edge-01": "Network", "wifi-ctrl-01": "Network", "idp-01": "Access",
+    "fs-share-01": "Infrastructure", "api-gw-01": "Infrastructure", "print-srv-01": "Hardware",
+    "laptop-fleet": "Hardware",
+}
 
 
 def _iso(dt: datetime) -> str:
@@ -137,11 +146,14 @@ def generate(seed: int = 42, days: int = 90, noise_incidents: int | None = None,
     if profile in ("hard3", "hard4"):
         scenarios = scenarios + HARD3_SCENARIOS
         decoys = decoys + HARD3_DECOY_CHANGES
-    cmdb = list(CMDB)
+    cmdb = [dict(c) for c in CMDB]
     if profile == "hard4":
         scenarios = scenarios + HARD4_SCENARIOS
         decoys = decoys + HARD4_DECOY_CHANGES
         cmdb = cmdb + [dict(c) for c in CMDB_EXTRA]
+    for c in cmdb:
+        c["criticality"] = "core" if c["ci"] in _CORE else "standard"
+        c["deadline_driven"] = c["ci"] in _DEADLINE_DRIVEN
     group_by_ci = {c["ci"]: c["owner"] for c in cmdb}
     if noise_incidents is None:
         noise_incidents = 700 if hard else 140
@@ -189,8 +201,17 @@ def generate(seed: int = 42, days: int = 90, noise_incidents: int | None = None,
     logs: list[dict] = []
     incident_scenario: dict[str, str | None] = {}  # filled after numbering, keyed by temp id
 
-    def new_incident(opened, ci, short, desc, category, group, priority, users, resolution, code, scenario):
+    def new_incident(opened, ci, short, desc, users, resolution, scenario):
+        """Ticket metadata is drawn the same way for problem and noise tickets, so no single field gives away
+        which is which. Only `users` differs, and its ranges overlap."""
         resolved = opened + timedelta(minutes=rng.randint(20, 240))
+        owner = group_by_ci[ci]
+        if users >= 20:
+            priority = rng.choices(["P2", "P3"], [7, 3])[0]
+        elif users > 1:
+            priority = "P3"
+        else:
+            priority = rng.choices(["P3", "P4"], [3, 7])[0]
         row = {
             "_tmp": len(incidents),
             "opened_at": _iso(opened),
@@ -200,12 +221,12 @@ def generate(seed: int = 42, days: int = 90, noise_incidents: int | None = None,
             "description": desc,
             "ci": ci,
             "service": next(c["service"] for c in cmdb if c["ci"] == ci),
-            "category": category,
+            "category": _CATEGORY.get(ci, "Application"),
             "priority": priority,
-            "assignment_group": group,
+            "assignment_group": rng.choice(["Service Desk", owner]),
             "affected_users": users,
             "state": "Resolved",
-            "resolution_code": code,
+            "resolution_code": rng.choice(["Workaround", "Solution provided"]),
             "resolution_notes": resolution,
             "problem_id": None,
         }
@@ -215,10 +236,11 @@ def generate(seed: int = 42, days: int = 90, noise_incidents: int | None = None,
     for sc in scenarios:
         for d in _occurrence_days(rng, sc, days):
             event = START + timedelta(days=d, hours=rng.randint(*sc.hours), minutes=rng.randint(0, 59))
-            for level, msg in sc.log_lines:
-                logs.append({"ts": _iso(event - timedelta(minutes=rng.randint(0, 6))), "ci": sc.cause_ci or sc.ci, "level": level, "message": msg})
-            for level, msg in sc.symptom_log_lines:  # lines on the CI users report against
-                logs.append({"ts": _iso(event - timedelta(minutes=rng.randint(0, 6))), "ci": sc.ci, "level": level, "message": msg})
+            # lines are listed cause first, so give them times in that order
+            lines = [(sc.cause_ci or sc.ci, x) for x in sc.log_lines] + [(sc.ci, x) for x in sc.symptom_log_lines]
+            offsets = sorted((rng.randint(0, 6) for _ in lines), reverse=True)
+            for (ci, (level, msg)), back in zip(lines, offsets):
+                logs.append({"ts": _iso(event - timedelta(minutes=back)), "ci": ci, "level": level, "message": msg})
             drifted = sc.drift_day is not None and d >= sc.drift_day
             symptoms = sc.drift_symptoms + sc.symptoms if drifted else sc.symptoms
             descs = sc.drift_descriptions + sc.descriptions if drifted else sc.descriptions
@@ -229,11 +251,8 @@ def generate(seed: int = 42, days: int = 90, noise_incidents: int | None = None,
                     sym = rng.choice(ci_syms)
                 else:
                     inc_ci, sym = sc.ci, rng.choice(symptoms)
-                new_incident(
-                    opened, inc_ci, sym, rng.choice(descs), sc.category,
-                    "Service Desk", rng.choices(["P2", "P3", "P4"], [2, 5, 3])[0],
-                    rng.randint(*sc.affected_users), rng.choice(sc.resolution_notes), "Workaround", sc.id,
-                )
+                users = rng.randint(*sc.affected_users) if rng.random() < 0.6 else 1
+                new_incident(opened, inc_ci, sym, rng.choice(descs), users, rng.choice(sc.resolution_notes), sc.id)
 
     for sc in scenarios:  # loud lines that are NOT the cause: present before onset too
         if not sc.background_logs:
@@ -245,18 +264,16 @@ def generate(seed: int = 42, days: int = 90, noise_incidents: int | None = None,
                                  "ci": sc.cause_ci or sc.ci, "level": level, "message": msg})
 
     for _ in range(noise_incidents):
-        group, _svc, ci, short, desc, resolution = rng.choice(noise_templates)
+        _group, _svc, ci, short, desc, resolution = rng.choice(noise_templates)
         opened = START + timedelta(days=rng.randint(0, days - 1), hours=rng.randint(7, 18), minutes=rng.randint(0, 59))
-        cat = {"End User Computing": "Hardware", "Printing": "Hardware", "Email": "Application",
-               "Wireless": "Network", "Identity": "Access", "File Services": "Infrastructure"}.get(_svc, "Application")
-        new_incident(opened, ci, short, desc, cat, group, rng.choices(["P3", "P4"], [3, 7])[0],
-                     1, resolution, "Solution provided", None)
+        users = rng.randint(2, 60) if rng.random() < 0.3 else 1  # real one-off outages hit many people too
+        new_incident(opened, ci, short, desc, users, resolution, None)
 
     for hn in negatives:
         for _ in range(rng.randint(*((8, 15) if hard else (3, 5)))):
             opened = START + timedelta(days=rng.randint(0, days - 1), hours=rng.randint(7, 18), minutes=rng.randint(0, 59))
-            new_incident(opened, hn["ci"], hn["short"], hn["desc"], hn["category"], hn["group"], "P4",
-                         1, hn["resolution"], "Solution provided", None)
+            users = rng.randint(2, 60) if rng.random() < 0.3 else 1
+            new_incident(opened, hn["ci"], hn["short"], hn["desc"], users, hn["resolution"], None)
 
     # Number incidents chronologically and map ground truth
     incidents.sort(key=lambda r: r["opened_at"])

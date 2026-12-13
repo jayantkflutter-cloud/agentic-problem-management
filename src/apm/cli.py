@@ -23,6 +23,7 @@ def main(argv: list[str] | None = None) -> None:
 
     r.add_argument("--no-rca", action="store_true", help="stop after triage")
     r.add_argument("--no-critic", action="store_true", help="skip the Critic review")
+    r.add_argument("--known", default=None, help="problem_records.json of an earlier run, to spot duplicates")
 
     c = sub.add_parser("rca", help="run only the RCA Investigator on an existing run's detective and triage reports")
     c.add_argument("--env", required=True)
@@ -72,11 +73,31 @@ def main(argv: list[str] | None = None) -> None:
         if name == "signoff":
             d.add_argument("--override", default=None, help="reason for signing off despite blocking checks")
 
+    for name, text in (("fix", "record that the permanent fix went in"), ("close", "close after the fix is proven"),
+                       ("reopen", "reopen a problem that came back")):
+        d = sub.add_parser(name, help=f"HUMAN DECISION: {text}")
+        d.add_argument("candidate")
+        d.add_argument("--out", default="out")
+        d.add_argument("--by", required=True, help="who is deciding")
+        if name == "fix":
+            d.add_argument("--change", required=True, help="change reference that delivered the fix")
+            d.add_argument("--on", required=True, help="date implemented, YYYY-MM-DD")
+        elif name == "close":
+            d.add_argument("--as-of", required=True, help="date to check for recurrence up to, YYYY-MM-DD")
+        else:
+            d.add_argument("--reason", required=True)
+    for name, text in (("kedb", "list known errors"), ("metrics", "process measures for a review meeting")):
+        sub.add_parser(name, help=text).add_argument("--out", default="out")
+
     a = p.parse_args(argv)
     try:
         _dispatch(a)
     except gate.GateError as e:
         raise SystemExit(f"refused: {e}")
+    except FileNotFoundError as e:
+        raise SystemExit(f"error: file not found: {e.filename}. Check --env and --out, or run the pipeline first.")
+    except ValueError as e:
+        raise SystemExit(f"error: {e}")
 
 
 def _dispatch(a: argparse.Namespace) -> None:
@@ -90,7 +111,8 @@ def _dispatch(a: argparse.Namespace) -> None:
     elif a.cmd == "challenge":
         out = asyncio.run(run_challenge(a.env, a.out, a.truth, a.model, a.budget, a.max_wrong))["aggregate"]
     elif a.cmd == "run":
-        out = asyncio.run(run_pipeline(a.env, a.out, a.model, a.budget, rca=not a.no_rca, critic=not a.no_critic))
+        out = asyncio.run(run_pipeline(a.env, a.out, a.model, a.budget, rca=not a.no_rca, critic=not a.no_critic,
+                                       known_records=a.known))
     elif a.cmd == "queue":
         print(gate.format_queue(a.out))
         return
@@ -102,6 +124,16 @@ def _dispatch(a: argparse.Namespace) -> None:
         out = gate.reject(a.out, a.candidate, a.by, a.note)
     elif a.cmd == "signoff":
         out = gate.sign_off(a.out, a.candidate, a.by, a.note, a.override)
+    elif a.cmd == "fix":
+        out = gate.implement_fix(a.out, a.candidate, a.by, a.change, a.on)
+    elif a.cmd == "close":
+        out = gate.close(a.out, a.candidate, a.by, a.as_of)
+    elif a.cmd == "reopen":
+        out = gate.reopen(a.out, a.candidate, a.by, a.reason)
+    elif a.cmd == "kedb":
+        out = gate.known_errors(a.out)
+    elif a.cmd == "metrics":
+        out = gate.metrics(a.out)
     else:
         out = evaluate_run(a.out, a.truth)
     print(json.dumps(out, indent=2))

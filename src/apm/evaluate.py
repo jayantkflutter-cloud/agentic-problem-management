@@ -47,7 +47,8 @@ def _match_candidates(detective_report: dict, truth: dict) -> dict[str, str]:
 
 
 def score_triage(
-    triage: dict, detective_report: dict, truth: dict, true_scores: dict[str, float], own_scores: dict[str, float]
+    triage: dict, detective_report: dict, truth: dict, true_scores: dict[str, float], own_scores: dict[str, float],
+    true_priorities: dict[str, str] | None = None,
 ) -> dict:
     """Compare triage with the impact that perfect detection would produce.
 
@@ -66,16 +67,19 @@ def score_triage(
             continue
         rows.append({
             "problem": pid, "position": pos, "agent_priority": t["priority"], "agent_score": t["impact_score"],
-            "own_score": own_scores[t["candidate_id"]], "true_score": true_scores[pid], "true_priority": priority_for(true_scores[pid]),
+            "own_score": own_scores[t["candidate_id"]], "true_score": true_scores[pid],
+            "true_priority": (true_priorities or {}).get(pid) or priority_for(true_scores[pid]),
         })
+    level = {"P1": 1, "P2": 2, "P3": 3, "P4": 4}
+    # the right order is by priority, then by score within a priority
+    key = lambda r: (-level[r["true_priority"]], r["true_score"])  # noqa: E731
     pairs = agree = 0.0
     for i, a in enumerate(rows):
         for b in rows[i + 1:]:
-            if a["true_score"] == b["true_score"]:
+            if key(a) == key(b):
                 continue
             pairs += 1
-            agree += (a["true_score"] > b["true_score"]) == (a["position"] < b["position"])
-    level = {"P1": 1, "P2": 2, "P3": 3, "P4": 4}
+            agree += (key(a) > key(b)) == (a["position"] < b["position"])
     within_one = [abs(level[r["agent_priority"]] - level[r["true_priority"]]) <= 1 for r in rows]
     faithful = [abs(r["agent_score"] - r["own_score"]) <= 0.1 for r in rows]
     return {
@@ -175,7 +179,10 @@ def evaluate_run(out_dir: str, truth_path: str, env_dir: str | None = None) -> d
     own = {c["id"]: store.impact_metrics(c["incident_numbers"]).get("impact_score", 0.0) for c in det["candidates"]}
     result = {
         "detective": score_detective(det, truth),
-        "triage": score_triage(tri, det, truth, true_impact_scores(env, truth), own),
+        "triage": score_triage(
+            tri, det, truth, true_impact_scores(env, truth), own,
+            {p["id"]: store.impact_metrics(p["incident_numbers"])["priority"] for p in truth["problems"]},
+        ),
     }
     rca_file = out / "rca_report.json"
     if rca_file.exists():

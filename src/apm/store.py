@@ -44,6 +44,21 @@ def priority_for(score: float) -> str:
     return next(p for floor, p in PRIORITY_BANDS if score >= floor)
 
 
+def business_priority(score: float, cis: list[dict]) -> tuple[str, list[str]]:
+    """Volume sets the starting band; business impact can only raise it. Computed here, never by a model."""
+    level = int(priority_for(score)[1])
+    reasons = [f"impact score {score} gives P{level}"]
+    core = sorted(c["ci"] for c in cis if c.get("criticality") == "core")
+    if core and level > 1:
+        level -= 1
+        reasons.append(f"raised one level: core business service ({', '.join(core)})")
+    deadline = sorted(c["ci"] for c in cis if c.get("deadline_driven"))
+    if deadline and level > 2:
+        level = 2
+        reasons.append(f"raised to P2: a business deadline depends on {', '.join(deadline)}")
+    return f"P{level}", reasons
+
+
 def impact_score(count: int, user_hours: float, total_users: int, weeks_active: int) -> float:
     """Transparent 0-100 impact score on an absolute scale, so priorities mean the same in every run."""
     v = {"count": count, "user_hours": user_hours, "users": total_users, "weeks": weeks_active}
@@ -155,7 +170,10 @@ class ITSMStore:
         score = impact_score(len(found), user_hours, total_users, len(weeks))
         wd = Counter(o.strftime("%a") for o in opened)
         hr = Counter(o.hour for o in opened)
+        priority, why = business_priority(score, [self._cmdb.get(c, {"ci": c}) for c in sorted({i["ci"] for i in found})])
         return {
+            "priority": priority,
+            "priority_reasons": why,
             "incident_count": len(found),
             "distinct_days": len(days),
             "weeks_active": len(weeks),
@@ -249,7 +267,7 @@ class ITSMStore:
     def verify_evidence(self, kind: str, ref: str, quote: str) -> tuple[bool, str]:
         """Does the cited record exist and really contain the quoted text? Deterministic anti-hallucination check."""
         q = " ".join(quote.lower().split())
-        if len(q) < 4:
+        if len(q) < (4 if kind == "cmdb" else 12):  # a fragment such as "chec" proves nothing
             return False, "quote too short to verify"
         if kind == "change":
             c = next((c for c in self.changes if c["number"] == ref), None)

@@ -27,18 +27,18 @@ incidents ─► Pattern Detective ─► Triage Analyst ─► RCA Investigator
 | Every tool call and human decision is logged | `audit.jsonl` |
 
 ## Results
-Scored against a hidden answer key that agents cannot read. Details and caveats: [docs/RESULTS.md](docs/RESULTS.md).
+**No current scores.** An audit found that ticket fields in the synthetic data gave away the answers. The data is
+fixed, but the agents have not been re-run on it yet. What was found, and the earlier numbers:
+[docs/RESULTS.md](docs/RESULTS.md).
 
-| Measure (hardest profile, one seed) | Result |
-|---|---|
-| Recurring problems found | 12 of 12, no false ones |
-| Root cause correct, where one exists | 10 of 10 |
-| Cases with no findable cause, handled honestly | 2 of 2 |
-| Deliberately wrong RCAs the Critic rejected | 8 of 8 |
-| Correct RCAs the Critic sent back for revision | 4 of 12 |
-
-This is a small synthetic benchmark written by the same person as the agents. It shows the design works end to end,
-not how it would perform on real ticket data.
+## Try it without Claude
+```bash
+pip install -e ".[agents,dev]"
+cp -r examples/demo_run demo
+python -m apm.cli queue --out demo/results
+python -m apm.cli show C8 --out demo/results
+```
+A saved run with its root causes, Critic reviews and checks. See [examples/demo_run](examples/demo_run/README.md).
 
 ## Quick start
 Needs Python 3.10+. The agents need `ANTHROPIC_API_KEY`, or your own Claude Code sign-in; runs use your quota.
@@ -57,14 +57,17 @@ python -m apm.cli eval --out out                 # score against the answer key
 ```bash
 python -m apm.cli queue --out out
 python -m apm.cli show C1 --out out
-python -m apm.cli open C1 --out out --by "Your Name"      # creates PRB0000001
-python -m apm.cli signoff C1 --out out --by "Your Name"   # copies root cause, workaround and fix into it
-python -m apm.cli reject C2 --out out --by "Your Name" --reason "duplicate of PRB0000001"
+python -m apm.cli open C1 --out out --by "First Person"        # creates PRB0000001
+python -m apm.cli signoff C1 --out out --by "Second Person"    # records a known error
+python -m apm.cli fix C1 --out out --by "Second Person" --change CHG0001234 --on 2026-04-10
+python -m apm.cli close C1 --out out --by "Second Person" --as-of 2026-04-30
+python -m apm.cli kedb --out out
+python -m apm.cli metrics --out out
 ```
-`signoff` is refused when the Critic did not approve, a quote cannot be verified, the named change does not exist or
-came after the first incident, or there was no review. `--override "reason"` records why you went ahead anyway.
-
-A sample queue item (root cause, Critic review and checks) is in [examples/queue_item.json](examples/queue_item.json).
+`signoff` is blocked when the Critic did not approve the report as it stands, a quote cannot be verified, no
+evidence is cited, or the named change does not exist or came after the first incident. `--override "reason"` records
+why you went ahead. It is refused outright with no root cause, or for the person who opened the record. `close` is
+refused while matching incidents keep arriving. Rules and priority model: [docs/PROCESS.md](docs/PROCESS.md).
 
 ### Testing the Critic
 ```bash
@@ -85,20 +88,21 @@ writes `env/` (incidents, changes, logs, CMDB: what agents may read) and `eval/g
 | `hard3` | misleading logs, a cause on a dependency, one problem spread over 4 CIs, ambiguous evidence |
 | `hard4` | vague change records ("per runbook") and a real dependency missing from the CMDB |
 
-## Impact score
-`35*min(count/100,1) + 30*min(user_hours/8000,1) + 25*min(users/2500,1) + 10*min(weeks/12,1)`
-
-An absolute scale, so P1 (>=70), P2 (50-69), P3 (30-49) and P4 (<30) mean the same in every run.
+## Priority
+A 0-100 impact score, `35*min(count/100,1) + 30*min(user_hours/8000,1) + 25*min(users/2500,1) + 10*min(weeks/12,1)`,
+sets the starting band. Core business services and deadline-driven ones are raised. See
+[docs/PROCESS.md](docs/PROCESS.md).
 
 ## Limits
 - Read-only prototype: it does not connect to ServiceNow or any live system.
-- `--by` records a name; it does not authenticate the person.
+- `--by` records a name; it does not authenticate the person, and file access allows editing records.
+- A verified quote exists in the record it names; that does not show it supports the conclusion.
 - Overriding a block does not let you edit the root cause first.
 - Synthetic logs are cleaner than real ones.
 
 ## Roadmap
-1. Done: synthetic environment, Detective, Triage, Investigator, Critic, approval gate, evaluation
-2. Next: Fix Planner, KEDB Librarian, Verifier (did the fix stop the incidents?)
+1. Done: synthetic environment, four agents, approval gate, known error records, fix verification
+2. Next: re-run the benchmark on the fixed data, then a Fix Planner and KEDB search
 3. Then: single-agent baseline against the multi-agent design, ServiceNow connector
 
 ## Safety principles

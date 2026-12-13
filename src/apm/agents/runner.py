@@ -42,6 +42,7 @@ class RunMeta:
     cost_usd: float | None
     session_id: str | None
     seconds: float
+    model: str | None = None  # the model that actually answered
 
 
 class AuditLog:
@@ -87,9 +88,11 @@ async def run_agent(
 
     t0 = time.time()
     result: ResultMessage | None = None
+    used_model: str | None = None
     audit.record(name, "start", model=model, prompt_chars=len(prompt))
     async for msg in query(prompt=prompt, options=options):
         if isinstance(msg, AssistantMessage):
+            used_model = getattr(msg, "model", None) or used_model
             for block in msg.content:
                 if isinstance(block, ToolUseBlock) and block.name != "StructuredOutput":
                     audit.record(name, "tool_call", tool=block.name, input=block.input)
@@ -98,8 +101,8 @@ async def run_agent(
 
     if result is None:
         raise AgentError(f"{name}: no result message")
-    meta = RunMeta(name, result.num_turns, result.total_cost_usd, result.session_id, round(time.time() - t0, 1))
-    audit.record(name, "result", subtype=result.subtype, is_error=result.is_error, turns=meta.turns, cost_usd=meta.cost_usd)
+    meta = RunMeta(name, result.num_turns, result.total_cost_usd, result.session_id, round(time.time() - t0, 1), used_model)
+    audit.record(name, "result", subtype=result.subtype, is_error=result.is_error, turns=meta.turns, cost_usd=meta.cost_usd, model=used_model)
 
     if result.is_error or result.subtype != "success" or not result.structured_output:
         raise AgentError(f"{name}: run failed (subtype={result.subtype}, stop_reason={result.stop_reason})")

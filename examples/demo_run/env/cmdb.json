@@ -1,0 +1,113 @@
+[
+  {
+    "ci": "vpn-gw-01",
+    "type": "network",
+    "service": "Remote Access",
+    "owner": "Network Operations",
+    "depends_on": [
+      "idp-01",
+      "fw-edge-01"
+    ]
+  },
+  {
+    "ci": "fw-edge-01",
+    "type": "network",
+    "service": "Network Security",
+    "owner": "Security Operations",
+    "depends_on": []
+  },
+  {
+    "ci": "idp-01",
+    "type": "identity",
+    "service": "Identity",
+    "owner": "Identity and Access",
+    "depends_on": []
+  },
+  {
+    "ci": "hr-portal-app-01",
+    "type": "application",
+    "service": "HR Portal",
+    "owner": "Application Support",
+    "depends_on": [
+      "hr-portal-db-01",
+      "idp-01"
+    ]
+  },
+  {
+    "ci": "hr-portal-db-01",
+    "type": "database",
+    "service": "HR Portal",
+    "owner": "Database Administration",
+    "depends_on": []
+  },
+  {
+    "ci": "fs-share-01",
+    "type": "storage",
+    "service": "File Services",
+    "owner": "Infrastructure Operations",
+    "depends_on": []
+  },
+  {
+    "ci": "mail-gw-01",
+    "type": "application",
+    "service": "Email",
+    "owner": "Messaging",
+    "depends_on": [
+      "idp-01"
+    ]
+  },
+  {
+    "ci": "erp-app-01",
+    "type": "application",
+    "service": "ERP",
+    "owner": "Application Support",
+    "depends_on": [
+      "erp-db-01",
+      "idp-01"
+    ]
+  },
+  {
+    "ci": "erp-db-01",
+    "type": "database",
+    "service": "ERP",
+    "owner": "Database Administration",
+    "depends_on": []
+  },
+  {
+    "ci": "crm-app-01",
+    "type": "application",
+    "service": "CRM",
+    "owner": "Application Support",
+    "depends_on": [
+      "idp-01"
+    ]
+  },
+  {
+    "ci": "print-srv-01",
+    "type": "server",
+    "service": "Printing",
+    "owner": "Service Desk",
+    "depends_on": []
+  },
+  {
+    "ci": "wifi-ctrl-01",
+    "type": "network",
+    "service": "Wireless",
+    "owner": "Network Operations",
+    "depends_on": []
+  },
+  {
+    "ci": "laptop-fleet",
+    "type": "endpoint",
+    "service": "End User Computing",
+    "owner": "End User Computing",
+    "depends_on": []
+  },
+  {
+    "ci": "api-gw-01",
+    "type": "network",
+    "service": "API Management",
+    "owner": "Integration Team",
+    "depends_on": []
+  }
+]

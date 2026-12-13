@@ -1,0 +1,35 @@
+"""Deterministic verification of an RCA report against the data. Used by the pipeline and again at sign-off."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+
+from .schemas import RCAReport
+from .store import ITSMStore
+
+
+def verify_rca(report: RCAReport, store: ITSMStore) -> dict:
+    """Check every cited piece of evidence against the data. Unverifiable evidence is reported, not trusted.
+
+    This proves a quote exists in the record it names, not that it supports the conclusion."""
+    items, failed = 0, []
+    for h in report.hypotheses:
+        for e in h.supporting + h.contradicting:
+            items += 1
+            ok, why = store.verify_evidence(e.kind, e.ref, e.quote)
+            if not ok:
+                failed.append({"kind": e.kind, "ref": e.ref, "quote": e.quote[:120], "why": why})
+    cc_ok = report.causal_change is None or store.get_change(report.causal_change).get("number") == report.causal_change
+    return {
+        "evidence_items": items,
+        "evidence_verified": items - len(failed),
+        "evidence_verified_rate": round((items - len(failed)) / items, 3) if items else None,
+        "unverified": failed,
+        "causal_change_exists": cc_ok,
+    }
+
+
+def report_hash(report: dict) -> str:
+    """Ties a Critic review to the exact report it read."""
+    return hashlib.sha256(json.dumps(report, sort_keys=True).encode("utf-8")).hexdigest()

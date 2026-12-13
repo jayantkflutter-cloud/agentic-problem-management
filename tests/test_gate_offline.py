@@ -10,6 +10,7 @@ from apm.agents.critic import CRITIC_TOOLS
 from apm.agents.runner import RunMeta
 from apm.schemas import CriticReview, DetectiveReport, Evidence, Hypothesis, ProblemCandidate, RCAReport, TriagedProblem, TriageReport
 from apm.store import ITSMStore
+from apm.verify import report_hash
 from apm.synth import generate
 
 
@@ -51,7 +52,7 @@ def _write_run(out, env, p, rca, verdict="approve"):
     if verdict:
         review = CriticReview(candidate_id="C1", verdict=verdict, timing_ok=True, mechanism_ok=True,
                               log_signature_ok=True, confidence_ok=True, summary="checked")
-        (out / "critic_report.json").write_text(json.dumps({"C1": {"review": review.model_dump()}}))
+        (out / "critic_report.json").write_text(json.dumps({"C1": {"review": review.model_dump(), "rca_sha": report_hash(entry["report"])}}))
     gate.build_queue(out, env / "env")
     return out
 
@@ -64,14 +65,18 @@ def test_open_then_sign_off(env, vpn, tmp_path):
     out = _write_run(tmp_path / "r", env, vpn, _rca(vpn["causal_change"]))
     assert gate.get_item(out, "C1")["status"] == "pending_approval" and not _codes(out)
     with pytest.raises(gate.GateError):  # sign-off cannot skip opening the problem
-        gate.sign_off(out, "C1", "alex")
+        gate.sign_off(out, "C1", "sam")
     rec = gate.open_problem(out, "C1", "alex")
-    assert rec["number"] == "PRB0000001" and "permanent_fix" not in rec  # no fix before sign-off
-    rec = gate.sign_off(out, "C1", "alex")
-    assert rec["status"] == "rca_approved" and rec["permanent_fix"] == "restore lifetime"
-    assert json.loads((out / "approval_queue.json").read_text())[0]["status"] == "rca_approved"
+    assert rec["number"] == "PRB0000001" and "known_error" not in rec  # no fix before sign-off
+    with pytest.raises(gate.GateError, match="cannot also sign off"):
+        gate.sign_off(out, "C1", " ALEX ")
+    rec = gate.sign_off(out, "C1", "sam")
+    assert rec["status"] == "known_error" and rec["known_error"]["permanent_fix"] == "restore lifetime"
+    assert rec["known_error"]["approved_by"] == "sam" and rec["known_error"]["owner"] == "Network Operations"
+    assert json.loads((out / "approval_queue.json").read_text())[0]["status"] == "known_error"
+    assert gate.known_errors(out)[0]["incident_numbers"] == vpn["incident_numbers"]
     with pytest.raises(gate.GateError):
-        gate.sign_off(out, "C1", "alex")
+        gate.sign_off(out, "C1", "sam")
     log = [json.loads(x) for x in (out / "audit.jsonl").read_text().splitlines()]
     assert [r["action"] for r in log if r["event"] == "human_decision"] == ["open", "signoff"]
 
@@ -82,11 +87,78 @@ def test_critic_blocks_sign_off_until_a_reason_is_given(env, vpn, tmp_path, verd
     assert code in _codes(out)
     gate.open_problem(out, "C1", "alex")
     with pytest.raises(gate.GateError, match=code):
-        gate.sign_off(out, "C1", "alex")
+        gate.sign_off(out, "C1", "sam")
     with pytest.raises(gate.GateError):
-        gate.sign_off(out, "C1", "alex", override="   ")
-    rec = gate.sign_off(out, "C1", "alex", override="confirmed with the network team")
+        gate.sign_off(out, "C1", "sam", override="   ")
+    rec = gate.sign_off(out, "C1", "sam", override="confirmed with the network team")
     assert rec["history"][-1]["overridden"] == [code]
+
+
+def test_editing_the_queue_file_does_not_remove_a_block(env, vpn, tmp_path):
+    out = _write_run(tmp_path / "r", env, vpn, _rca(vpn["causal_change"]), verdict="reject")
+    gate.open_problem(out, "C1", "alex")
+    queue = json.loads((out / "approval_queue.json").read_text())
+    queue[0]["checks"] = []
+    (out / "approval_queue.json").write_text(json.dumps(queue))
+    with pytest.raises(gate.GateError, match="critic_reject"):
+        gate.sign_off(out, "C1", "sam")
+
+
+def test_a_review_does_not_carry_over_to_a_changed_report(env, vpn, tmp_path):
+    out = _write_run(tmp_path / "r", env, vpn, _rca(vpn["causal_change"]))
+    gate.open_problem(out, "C1", "alex")
+    rca = json.loads((out / "rca_report.json").read_text())
+    rca["C1"]["report"]["permanent_fix"] = "something else"
+    (out / "rca_report.json").write_text(json.dumps(rca))
+    with pytest.raises(gate.GateError, match="stale_review"):
+        gate.sign_off(out, "C1", "sam")
+
+
+def test_no_root_cause_is_refused_and_no_evidence_is_blocked(env, vpn, tmp_path):
+    out = _write_run(tmp_path / "a", env, vpn, _rca(None))
+    gate.open_problem(out, "C1", "alex")
+    with pytest.raises(gate.GateError, match="cannot be signed off"):
+        gate.sign_off(out, "C1", "sam", override="please")
+    bare = _rca(vpn["causal_change"])
+    bare.hypotheses[0].supporting = []
+    assert "no_evidence" in _codes(_write_run(tmp_path / "b", env, vpn, bare))
+
+
+def test_fragment_quotes_do_not_verify(env):
+    store = ITSMStore(env / "env")
+    assert not store.verify_evidence("log", "vpn-gw-01", "chec")[0]
+
+
+def test_fix_close_and_reopen(env, vpn, tmp_path):
+    out = _write_run(tmp_path / "r", env, vpn, _rca(vpn["causal_change"]))
+    gate.open_problem(out, "C1", "alex")
+    with pytest.raises(gate.GateError):  # no fix before the cause is agreed
+        gate.implement_fix(out, "C1", "sam", "CHG0009000", "2026-03-01")
+    gate.sign_off(out, "C1", "sam")
+    store = ITSMStore(env / "env")
+    days = sorted(store.get_incident(n)["opened_at"][:10] for n in vpn["incident_numbers"])
+
+    gate.implement_fix(out, "C1", "sam", "CHG0009000", days[len(days) // 2])  # too early: incidents keep coming
+    with pytest.raises(gate.GateError, match="still being watched"):
+        gate.close(out, "C1", "sam", days[len(days) // 2])
+    with pytest.raises(gate.GateError, match="matching incident"):
+        gate.close(out, "C1", "sam", days[-1])
+    assert gate.reopen(out, "C1", "sam", "came back")["status"] == "open"
+
+    gate.sign_off(out, "C1", "sam")
+    gate.implement_fix(out, "C1", "sam", "CHG0009001", days[-1])
+    assert gate.close(out, "C1", "sam", "2026-12-31")["status"] == "closed"
+    assert gate.metrics(out)["by_status"] == {"closed": 1} and gate.metrics(out)["reopened"] == 1
+
+
+def test_an_existing_problem_is_not_opened_twice(env, vpn, tmp_path):
+    first = _write_run(tmp_path / "a", env, vpn, _rca(vpn["causal_change"]))
+    gate.open_problem(first, "C1", "alex")
+    second = _write_run(tmp_path / "b", env, vpn, _rca(vpn["causal_change"]))
+    gate.build_queue(second, env / "env", first / "problem_records.json")
+    assert gate.get_item(second, "C1")["duplicate_of"] == "PRB0000001"
+    with pytest.raises(gate.GateError, match="already on file"):
+        gate.open_problem(second, "C1", "alex")
 
 
 def test_code_checks_do_not_rely_on_the_critic(env, vpn, truth, tmp_path):

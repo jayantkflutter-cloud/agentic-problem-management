@@ -11,6 +11,7 @@ from .agents.runner import AuditLog
 from .gate import RECORDS_FILE, build_queue
 from .schemas import DetectiveReport, RCAReport
 from .store import ITSMStore
+from .verify import report_hash, verify_rca
 
 
 def sanitize(report: DetectiveReport, store: ITSMStore) -> tuple[DetectiveReport, list[str]]:
@@ -24,25 +25,6 @@ def sanitize(report: DetectiveReport, store: ITSMStore) -> tuple[DetectiveReport
         c.incident_numbers = keep
     report.candidates = [c for c in report.candidates if c.incident_numbers]
     return report, warnings
-
-
-def verify_rca(report: RCAReport, store: ITSMStore) -> dict:
-    """Check every cited piece of evidence against the data. Unverifiable evidence is reported, not trusted."""
-    items, failed = 0, []
-    for h in report.hypotheses:
-        for e in h.supporting + h.contradicting:
-            items += 1
-            ok, why = store.verify_evidence(e.kind, e.ref, e.quote)
-            if not ok:
-                failed.append({"kind": e.kind, "ref": e.ref, "quote": e.quote[:120], "why": why})
-    cc_ok = report.causal_change is None or store.get_change(report.causal_change).get("number") == report.causal_change
-    return {
-        "evidence_items": items,
-        "evidence_verified": items - len(failed),
-        "evidence_verified_rate": round((items - len(failed)) / items, 3) if items else None,
-        "unverified": failed,
-        "causal_change_exists": cc_ok,
-    }
 
 
 async def run_rca_stage(store, report, triage, audit, model, budget_usd, concurrency=3):
@@ -71,7 +53,7 @@ async def run_critic_stage(store, report, rca_by_id, audit, model, budget_usd=0.
             try:
                 rca = RCAReport.model_validate(entry["report"])
                 review, meta = await run_critic(store, cands[cid], rca, entry["verification"], audit, model, budget_usd)
-                return cid, {"review": review.model_dump()}, meta
+                return cid, {"review": review.model_dump(), "rca_sha": report_hash(entry["report"])}, meta
             except Exception as e:  # a missing review blocks sign-off; it must not lose the other reviews
                 return cid, {"error": f"{type(e).__name__}: {e}"}, None
 
@@ -101,7 +83,7 @@ async def run_critic_only(env_dir: str, out_dir: str, model: str | None = None, 
 
 async def run_pipeline(
     env_dir: str, out_dir: str, model: str | None = None, budget_usd: float = 2.0, rca: bool = True,
-    critic: bool = True,
+    critic: bool = True, known_records: str | None = None,
 ) -> dict:
     out = Path(out_dir)
     if (out / RECORDS_FILE).exists():  # candidate ids are per run, so old decisions would attach to new problems
@@ -135,7 +117,7 @@ async def run_pipeline(
     if critic and rca_by_id:
         reviews, critic_metas = await run_critic_stage(store, report, rca_by_id, audit, model)
         (out / "critic_report.json").write_text(json.dumps(reviews, indent=2), encoding="utf-8")
-    build_queue(out_dir, env_dir)
+    build_queue(out_dir, env_dir, known_records)
 
     summary = {
         "candidates": len(report.candidates),

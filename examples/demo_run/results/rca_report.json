@@ -1,0 +1,1618 @@
+{
+  "C1": {
+    "report": {
+      "candidate_id": "C1",
+      "hypotheses": [
+        {
+          "statement": "CHG0000012 (30 Jan) moved DKIM signing to a per-message HSM call of about 3s while outbound workers stayed at 4. This caps outbound throughput (by inference about 1.3 messages per second), so the queue backs up during busy periods and delivery is delayed.",
+          "confidence": "high",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000012",
+              "quote": "DKIM signing moved from gateway key cache to a per-message HSM call (about 3s per message). Outbound worker concurrency unchanged at 4.",
+              "supports": "A direct mechanism for slow outbound processing"
+            },
+            {
+              "kind": "log",
+              "ref": "mail-gw-01",
+              "quote": "outbound queue depth 3800 exceeds threshold 1000",
+              "supports": "The outbound queue backs up, from 2 Feb, on 21 days"
+            },
+            {
+              "kind": "log",
+              "ref": "mail-gw-01",
+              "quote": "message delivery delayed > 15m: 212 messages",
+              "supports": "Matches the user-reported delays"
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0000261",
+              "quote": "Messaging team flushed the outbound queue. Mail delivered.",
+              "supports": "Acting on the outbound queue restored delivery"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "incident",
+              "ref": "INC0000499",
+              "quote": "Queue drained on its own after a while. Monitoring.",
+              "supports": "The delay is intermittent, not constant. This fits a capacity limit that bites only under load, but no volume data was available to confirm it"
+            }
+          ],
+          "how_tested": "Timing: Friday 30 Jan 18:00, before the first incident on Monday 2 Feb 14:40. CI: on mail-gw-01 itself. Mechanism: per-message latency with fixed concurrency. Logs: queue-depth and delivery-delay messages first appear on 2 Feb, each on 21 distinct days, the same number as the incident days; neither appears earlier in the log summary. Days checked from 2 to 12 Feb show the log lines shortly before or during the delays."
+        },
+        {
+          "statement": "The TLS certificate rotation CHG0000011 (29 Jan) broke or slowed connections to the partner relay, backing up mail.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "log",
+              "ref": "mail-gw-01",
+              "quote": "TLS handshake retry to partner relay mx2.partner.example (attempt 2)",
+              "supports": "TLS retries occur on the gateway"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000011",
+              "quote": "Cipher suites and relay endpoints unchanged.",
+              "supports": "No mechanism for slower delivery"
+            },
+            {
+              "kind": "log",
+              "ref": "mail-gw-01",
+              "quote": "TLS handshake retry to partner relay mx2.partner.example (attempt 2)",
+              "supports": "The same warning was logged from 8 Jan, three weeks before the rotation, so it is background noise"
+            }
+          ],
+          "how_tested": "Checked timing, change_details and the history of TLS handshake retry warnings before the change."
+        },
+        {
+          "statement": "Slow directory lookups or token handling on the dependency idp-01 delay mail processing.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "directory lookup latency 4.2s p95 (threshold 1.0s)",
+              "supports": "The dependency did show latency"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000022",
+              "quote": "Token cache TTL 300s -> 0 for federated relying parties",
+              "supports": "Made on 20 Feb, after mail delays began on 2 Feb; the idp-01 latency warnings start on 23 Feb, so neither can have started the problem"
+            }
+          ],
+          "how_tested": "Compared first_seen of the idp-01 warnings and the date of CHG0000022 with the first incident."
+        }
+      ],
+      "selected_root_cause": "CHG0000012 made outbound DKIM signing call the HSM for every message (about 3s each) without raising outbound worker concurrency (4). Outbound capacity fell below what busy periods need, so the queue backs up and mail is delivered late.",
+      "causal_change": "CHG0000012",
+      "confidence": "high",
+      "evidence_sufficiency": "sufficient",
+      "five_whys": [
+        "Why did users and customers get mail late? Messages waited in the gateway's outbound queue, with delivery delays over 15 minutes.",
+        "Why did the queue build up? The gateway could not send messages as fast as they arrived during the afternoon bursts (the afternoon load is inferred, not measured).",
+        "Why was sending so slow? Each message needed an HSM call of about 3s for DKIM signing, with only 4 outbound workers.",
+        "Why was that introduced? CHG0000012 moved signing from the gateway key cache to per-message HSM calls and left worker concurrency unchanged.",
+        "Why was it not caught? The change was rated low risk and closed successful; the record shows no capacity or load assessment (inference: change assessment did not require one)."
+      ],
+      "rejected_changes": [
+        {
+          "change": "CHG0000002",
+          "reason": "Spam definition update only, on 13 Jan, about three weeks before onset. No mechanism for the delay."
+        },
+        {
+          "change": "CHG0000011",
+          "reason": "Certificate rotation with cipher suites and endpoints unchanged. The TLS retry warnings predate it."
+        },
+        {
+          "change": "CHG0000015",
+          "reason": "MFA number matching on idp-01, made on 8 Feb, after onset on 2 Feb."
+        },
+        {
+          "change": "CHG0000022",
+          "reason": "idp-01 token cache change on 20 Feb, after onset. It may matter for a separate identity problem, which was not investigated here."
+        },
+        {
+          "change": "CHG0000023",
+          "reason": "DNS scavenging settings on idp-01, made on 23 Feb, after onset. Rejected on timing; details not read."
+        },
+        {
+          "change": "CHG0000025",
+          "reason": "IdP signing certificate rotation on 26 Feb, after onset. Rejected on timing; details not read."
+        }
+      ],
+      "workaround": "When delays occur, the Messaging team flushes the outbound queue, which is what the resolution notes record as delivering the mail (INC0000261, INC0000744, INC0001270). Some queues drained on their own (INC0000499). Alert on outbound queue depth above 1000 so action starts before users report it.",
+      "permanent_fix": "Raise a change to remove the signing bottleneck: either back out CHG0000012 to gateway key-cache signing, or keep HSM signing but remove the per-message latency (session reuse or batching) and raise outbound worker concurrency after load testing against HSM limits. Security should approve any move of the signing key out of the HSM. Add a performance and capacity check to change assessment for mail-path changes. Verify that queue-depth and delay errors stop after the fix.",
+      "open_questions": [
+        "Are delays still happening? The data ends in early April 2026, today is December 2026, and no later fix or rollback of CHG0000012 appears in the change list for mail-gw-01 or idp-01.",
+        "What are the actual outbound message volume and HSM call latency? No log records either, so the throughput limit is inferred from the change details.",
+        "Why are reports concentrated on Wednesday and Thursday, 14:00-17:00 UTC? Peak send volume is a likely but untested explanation.",
+        "Inbound delays are mentioned in the candidate summary; CHG0000012 explains outbound delay only. The incidents read here all describe outbound mail.",
+        "The check for sibling incidents (find_siblings) was denied by the session's permission mode, so the 99-incident list may be incomplete. Allow that tool and rerun it to confirm the scope."
+      ]
+    },
+    "verification": {
+      "evidence_items": 10,
+      "evidence_verified": 10,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  },
+  "C2": {
+    "report": {
+      "candidate_id": "C2",
+      "hypotheses": [
+        {
+          "statement": "CHG0000022 (Fri 20 Feb) set the token cache TTL to 0 for federated relying parties. Every request then refreshes the session and bypasses the cache. At morning peak this is thought to overload directory lookups, so sign-in and SSO through idp-01 stall or time out on ERP, CRM, HR Portal and mail.",
+          "confidence": "high",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000022",
+              "quote": "Token cache TTL 300s -> 0 for federated relying parties (sessions refreshed on every request).",
+              "supports": "A concrete mechanism for extra load on every sign-in request"
+            },
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "token cache bypass for 6 relying parties",
+              "supports": "The cache is being bypassed; 20 days, first seen 23 Feb"
+            },
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "directory lookup latency 4.2s p95 (threshold 1.0s)",
+              "supports": "Slow lookups on the same days, which explains slow and timed-out sign-in"
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0000552",
+              "quote": "Single sign-on hangs on the redirect page for a while before the app opens.",
+              "supports": "The first symptom, on the morning of 23 Feb"
+            },
+            {
+              "kind": "cmdb",
+              "ref": "idp-01",
+              "quote": "hr-portal-app-01",
+              "supports": "The affected applications depend on idp-01"
+            }
+          ],
+          "contradicting": [],
+          "how_tested": "Timing: the change landed Friday 19:00 UTC, and the first warnings (08:46) and first incident (08:56) came on Monday 23 Feb, the next working day. CI relation: it is on idp-01, which all four affected applications depend on. Mechanism: TTL 0 removes token caching. Log signature: the cache-bypass and directory-latency warnings each appear on 20 distinct days from 23 Feb to 2 Apr, matching the 20 incident days in count and range. The incidents sampled for 23 Feb, 25 Feb, 4 Mar and 2 Apr fall on logged days. Not every incident date was compared individually."
+        },
+        {
+          "statement": "The directory behind idp-01 degraded on its own (capacity or a fault), independently of the cache change.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "directory lookup latency 4.2s p95 (threshold 1.0s)",
+              "supports": "The slowness is observed in directory lookups"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "token cache bypass for 6 relying parties",
+              "supports": "Latency starts and recurs alongside cache bypass, which points to the bypass as the source of the load"
+            }
+          ],
+          "how_tested": "Checked idp-01 logs for directory latency and the CMDB for a separate directory CI. CMDB lists no dependencies for idp-01, so the directory itself could not be inspected. The latency warnings first appear on 23 Feb together with the cache-bypass warnings."
+        },
+        {
+          "statement": "Another change on idp-01 (MFA number matching, DNS scavenging or signing certificate rotation) caused the slow sign-ins.",
+          "confidence": "low",
+          "supporting": [],
+          "contradicting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000015",
+              "quote": "Authenticator setting only. No change to session or token lifetimes.",
+              "supports": "No mechanism for the latency or cache bypass"
+            },
+            {
+              "kind": "change",
+              "ref": "CHG0000023",
+              "quote": "Zone scavenging interval 7d -> 14d. No record changes.",
+              "supports": "Made after first_seen and changes no DNS records"
+            },
+            {
+              "kind": "change",
+              "ref": "CHG0000025",
+              "quote": "Certificate rotated in maintenance window.",
+              "supports": "Made on 26 Feb, after the problem had started"
+            }
+          ],
+          "how_tested": "Read change_details for each and compared timing and mechanism. None fits."
+        }
+      ],
+      "selected_root_cause": "CHG0000022 reduced the idp-01 token cache TTL from 300s to 0 for federated relying parties. Sessions are refreshed on every request, and under weekday morning load directory lookups slow to about 4.2s p95 (threshold 1.0s), so sign-in and SSO hang or time out on the dependent applications. The step from cache bypass to directory latency is inferred from the mechanism and the matching logs; it has not been load-tested.",
+      "causal_change": "CHG0000022",
+      "confidence": "high",
+      "evidence_sufficiency": "sufficient",
+      "five_whys": [
+        "Why could users not sign in promptly to ERP, CRM, HR Portal and webmail? The SSO redirect or sign-in through idp-01, which all four depend on, hung or timed out.",
+        "Why did idp-01 sign-in stall? Directory lookups took 4.2s p95 against a 1.0s threshold on the affected mornings.",
+        "Why were directory lookups slow? Token caching was bypassed for 6 relying parties, so requests were not served from cache (inferred to raise lookup load, worst at the morning peak).",
+        "Why was the cache bypassed? CHG0000022 set the token cache TTL from 300s to 0 as 'performance tuning'.",
+        "Why did that reach production and stay there for weeks? It was rated low risk and closed as successful, and the latency warnings do not appear to have led to action. Whether load testing or alerting existed is not recorded."
+      ],
+      "rejected_changes": [
+        {
+          "change": "CHG0000015",
+          "reason": "Authenticator setting only, with no effect on session or token lifetimes. It landed on 8 Feb, two weeks before the first symptom, and no log signature matches."
+        },
+        {
+          "change": "CHG0000023",
+          "reason": "Made on 23 Feb at 19:00, after first_seen (08:56). It changes only the scavenging interval."
+        },
+        {
+          "change": "CHG0000025",
+          "reason": "Made on 26 Feb, after the problem started. It is a certificate rotation with no matching log signature."
+        },
+        {
+          "change": "CHG0000021",
+          "reason": "Print server change, not on idp-01 or anything it depends on, with no link to sign-in."
+        }
+      ],
+      "workaround": "What the service desk did: ask the user to retry sign-in a few minutes later (INC0000721, INC0000724, INC0001283). Where the SSO page keeps spinning, clear the browser session and sign in again (INC0000552). This only relieves the symptom.",
+      "permanent_fix": "1. Confirm the current idp-01 setting, and if the TTL is still 0, restore it to 300s for federated relying parties through a change raised by Identity and Access.\n2. Verify on a weekday morning that the cache-bypass warnings stop and directory lookup p95 is back under 1.0s.\n3. Alert on directory lookup latency and cache bypass, routed to Identity and Access.\n4. Require a load-impact assessment and post-implementation check for changes to token or session lifetimes, and do not rate them low risk by default.",
+      "open_questions": [
+        "Why do the warnings and incidents stop after 2 April? The change records returned show no revert of CHG0000022. Is the TTL still 0, or was it restored without a change record?",
+        "A search for sign-in incidents after 2 April was denied by the tool permissions, so recurrence after that date is unchecked for tickets. The idp-01 log patterns up to 10 April show no further bypass or latency warnings.",
+        "Why were only 20 days affected between 23 February and 2 April? Morning load levels would help explain this.",
+        "The directory service is not listed as a dependency in the CMDB. Can its own load and latency metrics confirm that the extra lookups came from the cache bypass?",
+        "vpn-gw-01 also depends on idp-01 but has no incidents in this candidate. Is it outside the 6 relying parties, or were its tickets not grouped?"
+      ]
+    },
+    "verification": {
+      "evidence_items": 10,
+      "evidence_verified": 10,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  },
+  "C3": {
+    "report": {
+      "candidate_id": "C3",
+      "hypotheses": [
+        {
+          "statement": "CHG0000008 (25 Jan) cut the vpn-gw-01 phase2 SA lifetime from 28800s to 3600s while the peer side stayed at 28800s. Rekeys then fail on the mismatch and the tunnels are torn down, which disconnects users.",
+          "confidence": "high",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000008",
+              "quote": "phase2 sa-lifetime 28800 -> 3600.",
+              "supports": "The change altered the SA lifetime before the problem began"
+            },
+            {
+              "kind": "log",
+              "ref": "vpn-gw-01",
+              "quote": "IKE rekey failed: SA lifetime mismatch (local=3600s peer=28800s)",
+              "supports": "The local value is the new one and the peer still has the old one"
+            },
+            {
+              "kind": "log",
+              "ref": "vpn-gw-01",
+              "quote": "Tunnel torn down: no valid SA after rekey timeout",
+              "supports": "The failed rekey drops the tunnel"
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0000191",
+              "quote": "Teams call dropped because the VPN session ended; reconnect works.",
+              "supports": "User-visible symptom, opened minutes after the first rekey failure burst"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000008",
+              "quote": "Update VPN gateway crypto profile to security baseline v3",
+              "supports": "Not a contradiction of the mechanism, but the change was recorded low risk and closed successful, and no incident followed on 26 Jan. That gap is unexplained."
+            }
+          ],
+          "how_tested": "Timing: the change ran on 25 Jan 21:00-23:00 UTC, and the rekey messages (27 Jan 10:42) and first incident (27 Jan 10:51) followed. CI: it is on vpn-gw-01 itself. Mechanism: change_details shows the lifetime reduction, and its new value equals local=3600s in the error. Log signature: the rekey initiation, teardown and mismatch messages each appear 28 times on 28 days, 27 Jan to 2 Apr, matching the 28 incident days in count and date range. I did not compare every date one by one, and did not check INFO-level history before 27 Jan."
+        },
+        {
+          "statement": "Identity provider slowness after idp-01 tuning causes authentication delays that drop or block VPN sessions.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "directory lookup latency 4.2s p95 (threshold 1.0s)",
+              "supports": "A dependency was degraded on 20 days during part of the incident period"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "incident",
+              "ref": "INC0000191",
+              "quote": "Teams call dropped because the VPN session ended; reconnect works.",
+              "supports": "The symptom already existed on 27 Jan, before the idp-01 warnings began"
+            }
+          ],
+          "how_tested": "Checked dependency logs for timing. The idp-01 latency and token cache warnings start on 23 Feb, four weeks after first_seen."
+        },
+        {
+          "statement": "The split-tunnel DNS change CHG0000024 causes the disconnects.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "log",
+              "ref": "vpn-gw-01",
+              "quote": "client DNS push: secondary resolver 10.20.0.5 unreachable",
+              "supports": "A second fault exists on the gateway"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000024",
+              "quote": "secondary, added). Split-tunnel include list unchanged.",
+              "supports": "It only changed DNS options, a month after the disconnects started"
+            }
+          ],
+          "how_tested": "Compared timing and log signature. It landed on 24 Feb, after first_seen, and its DNS errors (6 days, first 26 Feb) look like a separate name-resolution problem."
+        }
+      ],
+      "selected_root_cause": "CHG0000008 reduced the phase2 SA lifetime on vpn-gw-01 from 28800s to 3600s without a matching change on the peer side (still 28800s). IKE rekeys fail on the mismatch, no valid SA remains, and tunnels are torn down, disconnecting remote users.",
+      "causal_change": "CHG0000008",
+      "confidence": "high",
+      "evidence_sufficiency": "sufficient",
+      "five_whys": [
+        "Why are remote users disconnected, including during calls? Their VPN session ends and they have to reconnect.",
+        "Why does the session end? The gateway tears down the tunnel because no valid SA exists after the rekey timeout.",
+        "Why is there no valid SA? The IKE phase2 rekey fails on an SA lifetime mismatch (local 3600s, peer 28800s).",
+        "Why do the lifetimes differ? CHG0000008 changed the gateway from 28800s to 3600s, and the peer value stayed at 28800s.",
+        "Why was this not prevented? Likely (inferred, not shown in the records): the security baseline change was rated low risk and applied without checking peer compatibility or monitoring rekeys afterwards."
+      ],
+      "rejected_changes": [
+        {
+          "change": "CHG0000009",
+          "reason": "Firewall cleanup removed only unreferenced objects ('No active rules modified'), and no matching log signature was found."
+        },
+        {
+          "change": "CHG0000015",
+          "reason": "MFA number matching on 8 Feb, after first_seen. Judged on timing and summary only."
+        },
+        {
+          "change": "CHG0000022",
+          "reason": "IdP tuning on 20 Feb, after first_seen. The later idp-01 warnings cannot explain the onset."
+        },
+        {
+          "change": "CHG0000023",
+          "reason": "DNS scavenging settings on 23 Feb, after first_seen."
+        },
+        {
+          "change": "CHG0000024",
+          "reason": "Split-tunnel DNS options on 24 Feb, after first_seen. It may relate to the separate DNS errors, which are worth their own problem record."
+        },
+        {
+          "change": "CHG0000025",
+          "reason": "IdP certificate rotation on 26 Feb, after first_seen."
+        }
+      ],
+      "workaround": "What the service desk did: have the user reconnect or restart the VPN client. This restores the session but does not stop it from dropping again.",
+      "permanent_fix": "Recommended, for Network Operations to carry out through a change: make the SA lifetimes match on both ends. The quickest option is to restore phase2 sa-lifetime to 28800 on the ike-default profile. If baseline v3 requires 3600s, set 3600s on the peer and client side instead, coordinated with security. Afterwards, confirm that the mismatch and teardown errors stop. Also require peer-compatibility checks and post-change rekey monitoring for crypto profile changes, and alert on rekey failures.",
+      "open_questions": [
+        "Which device or client profile is the peer still set to 28800s, and who owns it?",
+        "Why were there no failures on 26 Jan, the first working day after the change?",
+        "Why do failures occur on only 28 days, mostly 09:00-11:00 UTC, when a 3600s lifetime would suggest more frequent rekeys?",
+        "No incidents or rekey errors appear after 2 Apr in the data reviewed, and no vpn-gw-01 change is recorded since then. Is the mismatch still configured?",
+        "The sibling check and the extra incident search were blocked by the permission mode, so other matching incidents may exist outside the 101 listed.",
+        "Should the idp-01 latency (from 23 Feb) and the gateway DNS timeouts (from 26 Feb) be raised as separate problems?"
+      ]
+    },
+    "verification": {
+      "evidence_items": 9,
+      "evidence_verified": 9,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  },
+  "C9": {
+    "report": {
+      "candidate_id": "C9",
+      "hypotheses": [
+        {
+          "statement": "HR portal v4.2.1 (CHG0000016) added an unbounded session profile cache with no TTL while the JVM heap stayed at 2g. The cache fills under use until the heap is exhausted, causing GC thrash, OutOfMemoryError and removal from the load balancer. A restart empties it, until it fills again.",
+          "confidence": "high",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000016",
+              "quote": "new session cache for employee profile lookups (SessionProfileCache, unbounded, no TTL). JVM heap unchanged at 2g.",
+              "supports": "A mechanism for heap exhaustion, introduced the evening before the first failure"
+            },
+            {
+              "kind": "log",
+              "ref": "hr-portal-app-01",
+              "quote": "java.lang.OutOfMemoryError: Java heap space",
+              "supports": "Heap exhaustion on 12 days, first on 10 Feb 13:09"
+            },
+            {
+              "kind": "log",
+              "ref": "hr-portal-app-01",
+              "quote": "GC overhead: 94% of time spent in garbage collection",
+              "supports": "Explains the hangs and timeouts"
+            },
+            {
+              "kind": "log",
+              "ref": "hr-portal-app-01",
+              "quote": "Health check failed, removing node from load balancer",
+              "supports": "Explains the Service Unavailable and gateway errors"
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0000362",
+              "quote": "Getting 'Service Unavailable' on the HR portal since this afternoon.",
+              "supports": "User-visible symptom on the first day"
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0001322",
+              "quote": "Service restarted, portal responding normally.",
+              "supports": "A restart clears the condition, consistent with memory accumulating in the process"
+            }
+          ],
+          "contradicting": [],
+          "how_tested": "Timing: deployed 9 Feb 19:00 UTC, first health check failure 10 Feb 13:04 and first incident 13:29. CI: on the affected CI itself. Mechanism: unbounded cache with unchanged heap. Logs: GC overhead, OOM and health check failure each occur 12 times on 12 days, matching the 12 incident days. The returned WARN and ERROR lines from 10 Feb onward show these three together on each of those days, and the pattern summary first sees them on 10 Feb. Heap growth and cache size were not observed directly."
+        },
+        {
+          "statement": "The HR portal database minor version upgrade (CHG0000019) slowed or broke database access, causing the timeouts.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000019",
+              "quote": "Minor engine version bump.",
+              "supports": "A change to a dependency in the same week"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "incident",
+              "ref": "INC0000359",
+              "quote": "The HR portal hangs when I open my timesheet and eventually shows an error.",
+              "supports": "Opened 10 Feb 13:29, before the upgrade started"
+            },
+            {
+              "kind": "log",
+              "ref": "hr-portal-db-01",
+              "quote": "slow query detected (1.2s)",
+              "supports": "Only 3 occurrences over three months, first on 8 Jan, so it is background noise"
+            }
+          ],
+          "how_tested": "Timing: it started 10 Feb 18:00, after the first failure and incident, so it cannot be the origin. Mechanism: only a version bump. Logs: the database shows a few scattered slow query and retry warnings, with no match to the incident cadence."
+        },
+        {
+          "statement": "Identity provider token cache tuning (CHG0000022) increased load or latency on idp-01, which made the portal slow.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000022",
+              "quote": "Token cache TTL 300s -> 0 for federated relying parties",
+              "supports": "Could raise identity provider load"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "directory lookup latency 4.2s p95 (threshold 1.0s)",
+              "supports": "First seen 23 Feb, well after the portal failures began"
+            }
+          ],
+          "how_tested": "Timing: 20 Feb, after first_seen of 10 Feb. Logs: idp-01 latency warnings start 23 Feb and were seen in the morning at first and last occurrence (08:46, 09:28), while portal failures are in the afternoon with heap errors."
+        }
+      ],
+      "selected_root_cause": "Memory leak from the unbounded, no-TTL SessionProfileCache deployed in HR portal v4.2.1 (CHG0000016) with the JVM heap left at 2g. The heap fills, the JVM thrashes in garbage collection and throws OutOfMemoryError, and the node is removed from the load balancer.",
+      "causal_change": "CHG0000016",
+      "confidence": "high",
+      "evidence_sufficiency": "sufficient",
+      "five_whys": [
+        "Why could staff not use the HR portal? Pages hung or returned Service Unavailable and gateway errors in afternoon bursts.",
+        "Why? The application node failed its health check and was removed from the load balancer.",
+        "Why did the health check fail? The JVM was spending 94% of its time in garbage collection and ran out of heap space.",
+        "Why did the heap run out? The SessionProfileCache added in v4.2.1 has no size limit and no TTL, so entries are presumably never released, within an unchanged 2g heap (inferred from the release notes; no heap dump seen).",
+        "Why did this reach production? The release was deployed without a bound on the cache or a heap review. Whether load or soak testing was done, or should have caught it, is not known from the records."
+      ],
+      "rejected_changes": [
+        {
+          "change": "CHG0000015",
+          "reason": "MFA number matching on idp-01. It predates the problem, but it is an authenticator setting with no session or token change, and nothing links it to heap exhaustion."
+        },
+        {
+          "change": "CHG0000019",
+          "reason": "DB upgrade started 10 Feb 18:00, after the first failure (13:04) and first incident (13:29). No matching log signature."
+        },
+        {
+          "change": "CHG0000022",
+          "reason": "Made 20 Feb, after the problem began. Its area is identity provider token caching, not portal heap use."
+        },
+        {
+          "change": "CHG0000023",
+          "reason": "Made 23 Feb, after the problem began. DNS scavenging interval only, with no record changes."
+        },
+        {
+          "change": "CHG0000025",
+          "reason": "Made 26 Feb, after the problem began. Certificate rotation has no link to heap exhaustion."
+        }
+      ],
+      "workaround": "Restart the HR portal service (Application Support), which the resolution notes read show restored service. It recurs, so until the fix is in: alert on GC overhead and heap use, and consider a scheduled restart before the afternoon peak, especially Mondays and Fridays.",
+      "permanent_fix": "Release a fix that gives SessionProfileCache a maximum size and a TTL (eviction), or disable the cache or roll back v4.2.1. Then confirm heap behaviour under load and resize the 2g heap only if measurements justify it; a bigger heap alone would only delay the failure. Add soak testing and a cache-bounds check to release review.",
+      "open_questions": [
+        "Has a fix or rollback been applied? No change on hr-portal-app-01 is recorded from 3 Apr onward, yet the last failure seen is 3 Apr. Why it stopped is unknown, so the leak should be treated as still present.",
+        "Can a heap dump confirm that SessionProfileCache dominates memory? None was available.",
+        "Why are there no failures between 4 Mar and 23 Mar? Restart schedules or lower usage might explain it, but this was not checked.",
+        "The sibling check and a wider incident search were not run: find_siblings and search_incidents were denied by the session's permission mode. There may be related incidents outside the 34; someone with access should run this check.",
+        "Only a sample of the 34 incidents' resolution notes was read."
+      ]
+    },
+    "verification": {
+      "evidence_items": 11,
+      "evidence_verified": 11,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  },
+  "C6": {
+    "report": {
+      "candidate_id": "C6",
+      "hypotheses": [
+        {
+          "statement": "CHG0000003 (OS patching, 17-18 Jan) disabled logrotate.timer through its post-patch hardening script. Logs then stopped being rotated, built up and filled /srv/shares, so users could not save.",
+          "confidence": "high",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000003",
+              "quote": "Post-patch hardening script ran 'systemctl disable logrotate.timer' as part of unit cleanup.",
+              "supports": "The change turned off scheduled log rotation shortly before the first incident."
+            },
+            {
+              "kind": "log",
+              "ref": "fs-share-01",
+              "quote": "logrotate.timer: inactive (disabled)",
+              "supports": "The timer was disabled on the incident days (11 distinct days)."
+            },
+            {
+              "kind": "log",
+              "ref": "fs-share-01",
+              "quote": "write failed: No space left on device /srv/shares",
+              "supports": "Writes to the share failed for lack of space (11 distinct days)."
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0000120",
+              "quote": "Infra ops cleared old log files to free space. Share working.",
+              "supports": "Old logs were taking up the space that was needed."
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0001196",
+              "quote": "Space freed by purging application logs.",
+              "supports": "The same cause of consumption was still present on the last incident day."
+            }
+          ],
+          "contradicting": [],
+          "how_tested": "Timing: the change was planned for 17 Jan 21:00 to 18 Jan 00:00, before the first incident on 19 Jan 09:34. CI: it is on fs-share-01 itself, which has no dependencies. Mechanism: change_details states the timer was disabled. Logs: the disabled-timer message, the 97% usage warning and the write failure each appear on 11 distinct days, matching the 11 incident Mondays (timestamps checked for 19 Jan, 26 Jan and 2 Feb). Resolution notes in the sampled incidents show that removing logs freed space."
+        },
+        {
+          "statement": "Something that runs weekly, such as a weekend backup, export or sync job, or normal data growth, fills the share independently of the patching change.",
+          "confidence": "low",
+          "supporting": [],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "fs-share-01",
+              "quote": "scheduled backup completed",
+              "supports": "Backup completions in the raw sample fall on Tuesdays and Wednesdays (21, 27 and 28 Jan), with no weekend job seen."
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0000672",
+              "quote": "Infra ops cleared old log files to free space. Share working.",
+              "supports": "Clearing logs, not user data or backup files, restored service."
+            }
+          ],
+          "how_tested": "Listed changes on the CI from 1 Nov 2025 to 5 Apr 2026 (only CHG0000003), reviewed log patterns from INFO level up, and read raw logs from 19 Jan to 3 Feb for a job that recurs before Mondays."
+        }
+      ],
+      "selected_root_cause": "The post-patch hardening script in CHG0000003 disabled logrotate.timer on fs-share-01. Without scheduled rotation, log files accumulate until /srv/shares runs out of space. The evidence does not explain why failures show only on Mondays.",
+      "causal_change": "CHG0000003",
+      "confidence": "high",
+      "evidence_sufficiency": "sufficient",
+      "five_whys": [
+        "Why could users not save files? Writes to /srv/shares failed with 'No space left on device'.",
+        "Why was there no space? The filesystem filled up (97% usage warnings on each incident day), and clearing log files freed space.",
+        "Why did log files take up so much space? logrotate.timer was disabled, so scheduled rotation and cleanup did not run.",
+        "Why was the timer disabled? The post-patch hardening script in CHG0000003 ran 'systemctl disable logrotate.timer' as part of unit cleanup.",
+        "Why did this go unnoticed and keep recurring? Inferred, not proven: the change closed as successful with no apparent check that required timers were still active, and each incident was closed with a manual log purge as a workaround."
+      ],
+      "rejected_changes": [],
+      "workaround": "Infrastructure Operations clears or purges old log files on fs-share-01 to free space, then confirms users can save. This is what the resolution notes record. Until the fix is in, check free space before 07:00 UTC on Mondays and purge early. Keep any logs needed for audit.",
+      "permanent_fix": "Recommended for Infrastructure Operations, through a change:\n1. Run 'systemctl enable --now logrotate.timer' on fs-share-01, force one rotation and confirm space is recovered.\n2. Remove the disable step from the post-patch hardening script so the next patching run does not turn it off again.\n3. Check other file servers patched with the same script.\n4. Set size and retention limits for the application logs, and move them off /srv/shares if they are stored there.\n5. Alert when logrotate.timer is inactive and when /srv/shares passes about 85% usage.\n6. Add a timer check to the post-patch verification.",
+      "open_questions": [
+        "Why do failures occur only on Mondays? A disabled daily rotation does not explain this by itself. Trend usage from Friday to Monday and identify what writes over the weekend.",
+        "Which log files fill the share, where are they stored, and how fast do they grow?",
+        "Is logrotate.timer still disabled today? The latest incident supplied is 30 Mar 2026, later logs shown are sparse (only 1 Apr entries), and no later change on fs-share-01 was found.",
+        "Was the share near full before 17 Jan? No usage warnings appear before 19 Jan, but the log history seen starts only around 10 Jan.",
+        "Are there related tickets outside the 37 listed? The sibling check and incident search were both denied by the permission mode, so this was not verified."
+      ]
+    },
+    "verification": {
+      "evidence_items": 7,
+      "evidence_verified": 7,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  },
+  "C5": {
+    "report": {
+      "candidate_id": "C5",
+      "hypotheses": [
+        {
+          "statement": "CHG0000017 raised the corporate profile's minimum RSSI from -75 to -65 dBm. Clients moving between floors, with signal in the range between those values, are now forcibly deauthenticated and find no access point above the threshold.",
+          "confidence": "high",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000017",
+              "quote": "Corporate profile: minimum RSSI -75 -> -65 dBm. Roam hysteresis unchanged.",
+              "supports": "The changed threshold that explains disconnections while moving"
+            },
+            {
+              "kind": "log",
+              "ref": "wifi-ctrl-01",
+              "quote": "client forced deauth: RSSI below minimum (-67 dBm)",
+              "supports": "Clients are dropped at a signal level that was acceptable before the change"
+            },
+            {
+              "kind": "log",
+              "ref": "wifi-ctrl-01",
+              "quote": "roam attempt failed: no candidate AP above threshold",
+              "supports": "Roaming fails because no access point meets the threshold"
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0000469",
+              "quote": "My laptop loses wifi for a few seconds each time I move between floors, then reconnects.",
+              "supports": "The symptom is tied to movement"
+            }
+          ],
+          "contradicting": [],
+          "how_tested": "Timing: implemented 9 Feb; first log event 11 Feb 11:14 and first incident 11 Feb 11:18. CI: on wifi-ctrl-01, which has no dependencies. Mechanism: the logged -67 dBm is below the new -65 minimum but would have passed the old -75. Logs: the forced deauth line appears 23 times and the roam failure line on 23 distinct days from 11 Feb to 3 Apr, matching the 23 incident days in count and date range."
+        },
+        {
+          "statement": "Enabling 5GHz band steering (CHG0000018), in the same window, pushed clients to a weaker band and caused the drops.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000018",
+              "quote": "Standard maintenance, per runbook.",
+              "supports": "The change was made in the same window, but its record gives no detail"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "wifi-ctrl-01",
+              "quote": "client forced deauth: RSSI below minimum (-67 dBm)",
+              "supports": "The logged disconnect reason is the RSSI minimum, which CHG0000017 changed"
+            }
+          ],
+          "how_tested": "Timing and CI fit. Read change_details, which gives no technical mechanism. No band steering signature appeared in the INFO-and-above log patterns."
+        },
+        {
+          "statement": "The controller configuration update (CHG0000014) or the firmware upgrade (CHG0000006) introduced a roaming fault.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000014",
+              "quote": "See attached change plan CP-2231.",
+              "supports": "The content of this change is unknown, so it cannot be examined"
+            },
+            {
+              "kind": "change",
+              "ref": "CHG0000006",
+              "quote": "Firmware upgrade, rolling.",
+              "supports": "A controller change before onset"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "wifi-ctrl-01",
+              "quote": "client forced deauth: RSSI below minimum (-67 dBm)",
+              "supports": "The failure is a threshold rejection, explained by CHG0000017"
+            }
+          ],
+          "how_tested": "Both are on the CI and precede first_seen. Neither record describes a roaming mechanism, and no log line points to a firmware or configuration fault. The content of plan CP-2231 was not available."
+        }
+      ],
+      "selected_root_cause": "CHG0000017 set the corporate Wi-Fi profile's minimum RSSI too high (-75 -> -65 dBm). Clients moving between floors fall below it, are forcibly deauthenticated and cannot find a candidate access point above the threshold.",
+      "causal_change": "CHG0000017",
+      "confidence": "high",
+      "evidence_sufficiency": "sufficient",
+      "five_whys": [
+        "Why do calls and connections drop? Laptops lose Wi-Fi while users move between floors or around the building.",
+        "Why do they lose Wi-Fi? The controller forcibly deauthenticates clients whose RSSI is below the minimum (logged at -67 dBm), and roam attempts fail with no candidate AP above threshold.",
+        "Why is -67 dBm now rejected? The corporate profile minimum was raised from -75 to -65 dBm.",
+        "Why was it raised? CHG0000017, a roaming profile adjustment, was implemented on 9 February. The record does not state the reason.",
+        "Why did the change cause an outage and stay in place? Likely no check of coverage between floors against the new threshold and no post-change monitoring of deauth events. This is inferred; the change record shows neither."
+      ],
+      "rejected_changes": [
+        {
+          "change": "CHG0000018",
+          "reason": "Same time window and CI, but the record only says it was standard maintenance per runbook. No mechanism or matching log signature. It was not ruled out by a direct test."
+        },
+        {
+          "change": "CHG0000014",
+          "reason": "Details only refer to plan CP-2231, which was not available. No mechanism or log signature can be tied to it."
+        },
+        {
+          "change": "CHG0000006",
+          "reason": "Firmware upgrade on 24 January, 18 days before onset, with no related errors in the logs and no stated roaming mechanism."
+        }
+      ],
+      "workaround": "From the service desk resolution notes reviewed: have the user reconnect to the corporate SSID (INC0000367, INC0000762). In other cases the client reconnected on its own and was monitored (INC0000469, INC0000878, INC0001162, INC0001330). This restores the connection but does not stop further drops.",
+      "permanent_fix": "Through a normal change, restore the corporate profile's minimum RSSI to -75 dBm, or set another value validated by a walk-through survey between floors. Then confirm that the forced deauth and roam failure log lines stop. For future roaming changes, require coverage testing, a rollback plan and post-change monitoring of deauth events.",
+      "open_questions": [
+        "Is -75 dBm still in effect as a rollback value, and is -65 dBm still configured now? No change on wifi-ctrl-01 is recorded between 11 February and 15 May.",
+        "Why do the incidents and log signature stop after 3 April with no recorded corrective change? Was there an unrecorded fix, or does the data simply end or the problem pause?",
+        "What does change plan CP-2231 (CHG0000014) contain? Confirm it does not touch roaming or RF settings.",
+        "Did CHG0000018 (band steering) add to the problem? If drops continue after the RSSI threshold is restored, review it.",
+        "No matching log event or incident in this set appears on 10 February, the first day after the change. Was that low movement or a delayed rollout?",
+        "Not checked: the sibling-incident lookup and a search for similar incidents before 11 February were both denied by the permission mode. The incident list may be incomplete. The logs do show no RSSI deauth lines before 11 February."
+      ]
+    },
+    "verification": {
+      "evidence_items": 9,
+      "evidence_verified": 9,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  },
+  "C8": {
+    "report": {
+      "candidate_id": "C8",
+      "hypotheses": [
+        {
+          "statement": "H1: CHG0000029 (6 Mar) put a default limit of 100 requests per minute per client on api-gw-01. CRM export jobs exceed it, get HTTP 429, use up 5 retries and abort.",
+          "confidence": "high",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000029",
+              "quote": "Applied default policy: rate limit 100 req/min per client for all consumers.",
+              "supports": "A new limit applying to every gateway client, including CRM, before the first failure"
+            },
+            {
+              "kind": "log",
+              "ref": "api-gw-01",
+              "quote": "rate limit exceeded for client crm-app-01: 100 req/min",
+              "supports": "The gateway throttled CRM at exactly the limit the change set"
+            },
+            {
+              "kind": "log",
+              "ref": "crm-app-01",
+              "quote": "upstream api-gw-01 returned 429 Too Many Requests",
+              "supports": "CRM received the throttling response"
+            },
+            {
+              "kind": "log",
+              "ref": "crm-app-01",
+              "quote": "export job aborted after 5 upstream retries",
+              "supports": "The export fails after retries, which is the user-visible symptom"
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0000825",
+              "quote": "Ran the export again after an hour; it completed.",
+              "supports": "Failures are temporary and clear on a later run, as expected with load-dependent throttling (inference)"
+            }
+          ],
+          "contradicting": [],
+          "how_tested": "Timing: the change was planned for Fri 6 Mar 18:00-19:00 UTC; the first 429 was logged Mon 9 Mar 14:14 and the first incident opened 14:38. Relation: api-gw-01 is not listed as a CMDB dependency of crm-app-01, but CRM logs name it as upstream. Mechanism: a per-client rate limit. Logs: the gateway rate-limit warning, the CRM 429 and the CRM export abort each appear 13 times, the CRM two on 13 distinct days, matching the 13 incident days. All 13 gateway and abort timestamps fall on the same dates, minutes apart."
+        },
+        {
+          "statement": "H2: The CRM platform maintenance of 5 Mar (CHG0000028) changed how exports run, for example by raising their request volume, and caused the failures.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000028",
+              "quote": "Per runbook RB-114.",
+              "supports": "Content of the change is not recorded, so its effect on export traffic is unknown"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "api-gw-01",
+              "quote": "rate limit exceeded for client crm-app-01: 100 req/min",
+              "supports": "The logged failure is the gateway limit, which CHG0000029 explains without any CRM-side change"
+            }
+          ],
+          "how_tested": "Timing and CI fit: it was on crm-app-01, four days before the first failure. Mechanism: the change record gives only a runbook reference, so none can be established. Logs: no signature ties to it. It cannot be fully excluded as a contributor to request volume."
+        },
+        {
+          "statement": "H3: Identity provider degradation on the CRM dependency idp-01 (token cache disabled by CHG0000022) makes exports stall or fail.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000022",
+              "quote": "Token cache TTL 300s -> 0 for federated relying parties (sessions refreshed on every request).",
+              "supports": "A real change with a performance mechanism on a dependency"
+            },
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "directory lookup latency 4.2s p95 (threshold 1.0s)",
+              "supports": "idp-01 was degraded during the period"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "crm-app-01",
+              "quote": "upstream api-gw-01 returned 429 Too Many Requests",
+              "supports": "The export failure points to the gateway, not the identity provider"
+            }
+          ],
+          "how_tested": "Relation: idp-01 is a CMDB dependency. Timing: its latency and cache-bypass warnings start 23 Feb, two weeks before any incident in this candidate. Cadence: 20 days of warnings, with first and last occurrences in the morning, against 13 afternoon failure days. Logs: the export failures show 429 from api-gw-01, not an authentication or lookup error."
+        }
+      ],
+      "selected_root_cause": "The API gateway traffic policy update (CHG0000029) applied a default limit of 100 requests per minute to every client. CRM export traffic exceeds that limit, so api-gw-01 returns 429 and the export job aborts after 5 retries.",
+      "causal_change": "CHG0000029",
+      "confidence": "high",
+      "evidence_sufficiency": "sufficient",
+      "five_whys": [
+        "Why did users' exports hang and then error? The CRM export job aborted after 5 upstream retries.",
+        "Why did the retries fail? api-gw-01 answered with 429 Too Many Requests.",
+        "Why did the gateway reject the requests? CRM exceeded its limit of 100 requests per minute, mostly logged between 14:00 and 17:00 UTC.",
+        "Why did CRM have that limit? CHG0000029 applied a default policy to all consumers on 6 Mar.",
+        "Why did a default limit reach CRM without allowance for its export traffic? Inference, to be confirmed: the change did not assess each consumer's peak demand. It was rated low risk, and the CMDB does not show that crm-app-01 depends on api-gw-01, so CRM was probably not seen as affected."
+      ],
+      "rejected_changes": [
+        {
+          "change": "CHG0000028",
+          "reason": "On crm-app-01 and close in time, but its details give only a runbook reference, with no mechanism or log signature. See open questions."
+        },
+        {
+          "change": "CHG0000020",
+          "reason": "Its details state report builder fixes with no changes to integrations, connectors or sync jobs. It landed on 13 Feb, more than three weeks before the first failure."
+        },
+        {
+          "change": "CHG0000015",
+          "reason": "MFA authenticator setting only, with no change to session or token lifetimes. No export mechanism."
+        },
+        {
+          "change": "CHG0000022",
+          "reason": "Plausibly linked to the idp-01 latency warnings, but these start weeks before the export failures and the failures log a gateway 429. Worth checking under a separate problem record."
+        },
+        {
+          "change": "CHG0000023",
+          "reason": "DNS scavenging interval only, with no record changes. No link to gateway throttling."
+        },
+        {
+          "change": "CHG0000025",
+          "reason": "Signing certificate rotation, with no mechanism or log signature matching export throttling."
+        }
+      ],
+      "workaround": "Re-run the failed export after about an hour, or later in the day; the service desk resolution notes I read (INC0000825, INC0000899, INC0001153, INC0001318) show this worked. Advising users to run large exports outside 14:00-18:00 UTC may also help, but that has not been tested.",
+      "permanent_fix": "Recommendations, to go through change management: (1) Integration Team sets a crm-app-01 limit on api-gw-01 sized to measured export peak demand, or exempts the export route, in place of the 100 req/min default. (2) Application Support makes the export job honour Retry-After, back off and pace or batch its requests, so retries do not add to the throttling. (3) Add the crm-app-01 to api-gw-01 dependency to the CMDB. (4) Require a consumer impact assessment for gateway-wide policy changes, and check other gateway clients for the same throttling. (5) Alert on 429s and export aborts. Verify by confirming no rate-limit warnings or export aborts over at least two weeks of afternoons.",
+      "open_questions": [
+        "What request rate do CRM export jobs reach at peak? No request-rate data was seen, and it is needed to size the new limit.",
+        "What did runbook RB-114 (CHG0000028) change on crm-app-01, and did it raise the number of calls per export?",
+        "Are there related CRM incidents outside this list? The sibling check (find_siblings) and incident search (search_incidents) were both denied by the session's permission mode, so this was not checked. The claim that no such failures occurred before 9 Mar rests on the candidate text and on the abort log first appearing on 9 Mar.",
+        "Is the problem still happening after 3 Apr? No rollback or later gateway change appears up to 10 Apr, and the last abort seen is 3 Apr.",
+        "Only 4 of the 38 incidents were read, so the other resolution notes are unconfirmed."
+      ]
+    },
+    "verification": {
+      "evidence_items": 10,
+      "evidence_verified": 10,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  },
+  "C7": {
+    "report": {
+      "candidate_id": "C7",
+      "hypotheses": [
+        {
+          "statement": "H1 (selected): CHG0000027 cut erp-db-01 max_connections from 200 to 100 while the application server pool stayed at 150. At late-morning load the database limit is used up, requests wait, and order save hangs and times out.",
+          "confidence": "high",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000027",
+              "quote": "max_connections 200 -> 100 (aligned with licence tier). Application server pool size unchanged at 150.",
+              "supports": "The database limit is now below the application pool size."
+            },
+            {
+              "kind": "log",
+              "ref": "erp-db-01",
+              "quote": "connection pool exhausted: 100/100 connections in use, requests waiting",
+              "supports": "The new limit of 100 is being hit, on 10 days from 3 Mar to 3 Apr."
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0001267",
+              "quote": "Connections cleared after an app restart.",
+              "supports": "Releasing connections restores order saving."
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "erp-db-01",
+              "quote": "lock wait timeout exceeded on table ORDERS",
+              "supports": "ORDERS lock waits occur alongside the exhaustion, on one day slightly before it. A connection limit alone does not explain a lock wait."
+            }
+          ],
+          "how_tested": "Timing: change on 1 Mar 18:00, first failure on 3 Mar. CI: erp-db-01 is a direct dependency of erp-app-01. Mechanism: the database allows fewer connections than the application pool can request. Logs: the 100/100 exhaustion warning appears on 10 days, matching the 10 incident days in count and in the dates of the incidents sampled. A search from 1 Jan found no such line before 3 Mar."
+        },
+        {
+          "statement": "H2: Lock contention on the ORDERS table is the primary fault. Blocked order saves hold connections, and pool exhaustion follows from that.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "log",
+              "ref": "erp-db-01",
+              "quote": "lock wait timeout exceeded on table ORDERS",
+              "supports": "Order saves are blocked on ORDERS on the failure days."
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000013",
+              "quote": "Rebuilt fragmented indexes.",
+              "supports": "The only other erp-db-01 change in the window is index maintenance on 4 Feb, a month before onset, with no locking mechanism shown."
+            }
+          ],
+          "how_tested": "Compared timestamps of the two erp-db-01 signatures and looked for a change that could cause locking. The order of the two varies: lock wait first on 3 Mar, exhaustion first on 4 Mar, same minute on 9 Mar. None of the change records read describes a change to ORDERS, its transactions or its locking."
+        },
+        {
+          "statement": "H3: CHG0000022 set the identity provider token cache TTL to 0, adding authentication latency that stalls ERP.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000022",
+              "quote": "Token cache TTL 300s -> 0 for federated relying parties (sessions refreshed on every request).",
+              "supports": "A real performance-affecting change on a dependency."
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "incident",
+              "ref": "INC0000731",
+              "quote": "ERP order entry is stuck on save; other screens are fine.",
+              "supports": "An authentication delay on every request would be expected to affect other screens too."
+            },
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "token cache bypass for 6 relying parties",
+              "supports": "This signature is present on non-incident days and does not follow the incident cadence."
+            }
+          ],
+          "how_tested": "Timing, dependency and logs checked. idp-01 warnings appear from 23 Feb on about 20 days, including a week before the first incident. They fall around 09:00 on the sampled days, not at the failure times."
+        }
+      ],
+      "selected_root_cause": "CHG0000027 reduced erp-db-01 max_connections from 200 to 100 without reducing the application server pool (150). Under late-morning load the database connections run out, so sales order saves wait and time out. ORDERS lock waits occur at the same times; whether they add to the problem or result from it is not established.",
+      "causal_change": "CHG0000027",
+      "confidence": "high",
+      "evidence_sufficiency": "sufficient",
+      "five_whys": [
+        "Why can't users save sales orders? The save hangs for about a minute and then errors.",
+        "Why does it hang? erp-db-01 has all 100 connections in use and new requests are waiting, with ORDERS lock wait timeouts at the same times.",
+        "Why are only 100 connections available? CHG0000027 lowered max_connections from 200 to 100 on 1 Mar to align with the licence tier.",
+        "Why is 100 too few? The application server pool stayed at 150, so the application can demand more than the database accepts.",
+        "Why was the mismatch not caught? Inferred, not evidenced: the change (rated low risk) did not check the limit against the application pool size or peak demand."
+      ],
+      "rejected_changes": [
+        {
+          "change": "CHG0000026",
+          "reason": "Close in time and on erp-app-01, but it only changed the reporting pool: \"Order entry pool unchanged.\""
+        },
+        {
+          "change": "CHG0000022",
+          "reason": "Identity provider token cache change. Its log signature starts before the incidents, appears on non-incident days, and does not explain a fault limited to order save."
+        },
+        {
+          "change": "CHG0000025",
+          "reason": "Certificate rotation in a maintenance window; no mechanism or matching log signature."
+        },
+        {
+          "change": "CHG0000023",
+          "reason": "DNS scavenging interval change with no record changes; no matching signature."
+        },
+        {
+          "change": "CHG0000015",
+          "reason": "MFA prompt setting only; no change to session or token lifetimes."
+        },
+        {
+          "change": "CHG0000013",
+          "reason": "Index rebuild on 4 Feb, about a month before onset; no failures logged in between."
+        }
+      ],
+      "workaround": "Application Support restarts the ERP service, which clears the held connections and lets orders save. This is what resolution notes on the sampled incidents record. It is temporary, interrupts users, and the fault returns on later days.",
+      "permanent_fix": "Raise a change to make the two limits consistent. Preferably restore erp-db-01 max_connections to 200, after confirming the licence tier allows it (upgrade the tier if not). Otherwise, cap the application order entry pool below 100 with headroom for other clients, and load-test at late-morning volume, since a smaller pool may only move the queue to the application. Add an alert on database connection use (for example above 80%). Require database limit changes to be checked against application pool sizes. Then review ORDERS transaction length and locking if lock wait timeouts continue.",
+      "open_questions": [
+        "Sibling check not done: find_siblings and then search_incidents were denied by the session's permission mode, so there may be related incidents outside the 32 listed. Allow these tools to confirm the scope.",
+        "Are the ORDERS lock waits only a result of connection starvation, or a separate contention problem? Database session and lock traces from a failure window would show this.",
+        "Does the licence tier permit more than 100 connections, and was the 150-connection application pool known when CHG0000027 was approved?",
+        "Incident dates and resolution notes were checked on a sample of the 32 incidents, not all of them."
+      ]
+    },
+    "verification": {
+      "evidence_items": 9,
+      "evidence_verified": 9,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  },
+  "C10": {
+    "report": {
+      "candidate_id": "C10",
+      "hypotheses": [
+        {
+          "statement": "CHG0000021 (driver pack 7.2 to 7.4, spooler retry limit 3 to 5), made on 19 Feb, introduced a driver or spooler fault that leaves jobs stuck in the queue.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000021",
+              "quote": "Driver pack 7.2 -> 7.4. Spooler retry limit 3 -> 5.",
+              "supports": "The one change found between 20 Jan and 1 Apr altered the print driver and spooler behaviour shortly before the first incident."
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "print-srv-01",
+              "quote": "spooler: job 4411 retry limit exceeded for driver HP-UPD",
+              "supports": "This error was already logged on 5 Jan, weeks before the change, so it is not a new signature."
+            },
+            {
+              "kind": "change",
+              "ref": "CHG0000021",
+              "quote": "Vendor release notes not attached to this record.",
+              "supports": "There is no documented driver behaviour to link to the symptom."
+            }
+          ],
+          "how_tested": "Timing: passes, implemented Thursday 19 Feb, before first_seen on Tuesday 24 Feb. CI: passes, it is on print-srv-01, which has no dependencies. Mechanism: weak, a new driver or more retries could hold a queue, but nothing in the record explains Tuesdays only. Log signature: fails, the retry-limit error for HP-UPD starts on 5 Jan (17 lines up to 19 Feb, 13 from 24 Feb to 3 Apr), so it did not start or increase after the change."
+        },
+        {
+          "statement": "Something that happens weekly on Tuesday mornings, such as a scheduled task or a large or malformed batch print job, jams the spooler.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "incident",
+              "ref": "INC0000964",
+              "quote": "My print job has been pending for ages and other people's too.",
+              "supports": "The symptom is a shared queue blockage, on a Tuesday (17 Mar)."
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0001107",
+              "quote": "The whole floor cannot print; jobs sit in the queue.",
+              "supports": "A floor-wide queue blockage on another Tuesday (24 Mar)."
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "print-srv-01",
+              "quote": "scheduled backup completed",
+              "supports": "The only scheduled activity seen in the logs is a backup, with nothing showing a Tuesday print job or task. This is absence of evidence, not disproof."
+            }
+          ],
+          "how_tested": "Timing: all 18 incidents fall on Tuesdays, 7.0 days apart. Logs: checked all levels for print-srv-01 and raw lines for 16-17 Mar; found no entry for a weekly job or task that matches. Changes: no change record describes a Tuesday schedule."
+        },
+        {
+          "statement": "A long-standing stuck job or HP-UPD driver fault (job 4411), present before February, is what freezes the queue.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "log",
+              "ref": "print-srv-01",
+              "quote": "spooler: job 4411 retry limit exceeded for driver HP-UPD",
+              "supports": "It is the only spooler or driver error on the server, and it recurs."
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "incident",
+              "ref": "INC0000577",
+              "quote": "Cleared the print queue and restarted the spooler. Printing again.",
+              "supports": "The queue was cleared on 24 Feb, yet the problem came back on later Tuesdays. The logs show no consistent error tied to those returns."
+            }
+          ],
+          "how_tested": "Compared the dates of the retry-limit error with the six incident Tuesdays. It appears on the morning of only 24 Feb (08:30) and 31 Mar (09:51). On 3 Mar it appears at 14:59, and it is absent on 10, 17 and 24 Mar. It also occurs on many non-Tuesdays without incidents in this list."
+        }
+      ],
+      "selected_root_cause": "undetermined",
+      "causal_change": null,
+      "confidence": "low",
+      "evidence_sufficiency": "insufficient",
+      "five_whys": [
+        "Why can't users print? Jobs sit pending in the queue on print-srv-01.",
+        "Why do jobs stay pending? The queue or spooler stops processing them. This is inferred from the fact that clearing the queue and restarting the spooler restored printing in the incidents read.",
+        "Why does the spooler stop processing? Not established. The logs show no error that consistently matches the incident mornings.",
+        "Why on Tuesdays? Not established. A weekly trigger is suspected, but no log or change record identifies one.",
+        "Why can't this be answered from current data? The logs gathered contain no job-level or scheduled-task detail for the incident windows, and CHG0000021 has no vendor release notes."
+      ],
+      "rejected_changes": [
+        {
+          "change": "CHG0000021",
+          "reason": "Not accepted as the cause. It passes the timing and CI tests, but its details give no mechanism for a Tuesday-only fault, and the HP-UPD retry-limit error predates it (from 5 Jan) without increasing afterwards. It is not fully ruled out."
+        }
+      ],
+      "workaround": "Clear the print queue and restart the spooler on print-srv-01. This is the recorded resolution in INC0000577, INC0000964, INC0001107 and INC0001227 (the four incidents read). If the problem returns, capture the queue contents (job owner, document, driver) and spooler logs before clearing.",
+      "permanent_fix": "No permanent fix can be recommended until the cause is known. Next steps for the Service Desk (CMDB owner): (1) check Task Scheduler and any weekly Monday-night or Tuesday-morning jobs on the server and in the applications that print through it; (2) turn on PrintService operational logging and record the first job that sticks; (3) get the driver pack 7.4 release notes; (4) if it recurs, consider a controlled trial rollback of CHG0000021 as a test, not as a confirmed fix.",
+      "open_questions": [
+        "What runs or prints on Tuesday mornings that does not on other days?",
+        "Which job is at the head of the queue when it freezes, and from which user or application?",
+        "Did the incidents stop after 31 Mar, and if so why? No change on print-srv-01 is recorded from 1 Apr onwards. Retry-limit log lines run to 3 Apr.",
+        "Are there other incidents on print-srv-01 outside this list, including before 24 Feb or on other weekdays? The sibling check and incident search were both denied by permissions, so this was not verified.",
+        "What did driver pack 7.4 change?"
+      ]
+    },
+    "verification": {
+      "evidence_items": 8,
+      "evidence_verified": 8,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  },
+  "C4": {
+    "report": {
+      "candidate_id": "C4",
+      "hypotheses": [
+        {
+          "statement": "CHG0000024 (24 Feb) added 10.20.0.5 as a secondary DNS server pushed to VPN clients. That resolver is unreachable on Thursday afternoons, queries for corp.internal time out, and users cannot reach internal sites and apps.",
+          "confidence": "medium",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000024",
+              "quote": "Pushed DNS servers: 10.20.0.2 (primary), 10.20.0.5 (secondary, added).",
+              "supports": "The unreachable resolver was introduced two days before the first incident."
+            },
+            {
+              "kind": "log",
+              "ref": "vpn-gw-01",
+              "quote": "client DNS push: secondary resolver 10.20.0.5 unreachable",
+              "supports": "The added resolver fails on the incident days."
+            },
+            {
+              "kind": "log",
+              "ref": "vpn-gw-01",
+              "quote": "dns-relay: 312 queries timed out for zone corp.internal",
+              "supports": "Internal name resolution fails at the same times."
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0001149",
+              "quote": "external sites fine, internal names fail to resolve.",
+              "supports": "The symptom is internal DNS failure, not loss of the tunnel."
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000024",
+              "quote": "Split-tunnel include list unchanged.",
+              "supports": "The change was a one-off DNS option push with no scheduled element, so it does not explain why failures happen only on Thursdays. The primary 10.20.0.2 also remained configured, and why clients did not fall back to it is not shown."
+            }
+          ],
+          "how_tested": "Timing: the change was on Tue 24 Feb 20:00 and first_seen is Thu 26 Feb 14:13. CI: it is on vpn-gw-01. Mechanism: it added the exact address that the logs report as unreachable. Signature: the resolver warning and the corp.internal timeouts each occur 6 times, from 26 Feb to 2 Apr. The dates match the 6 incident days and the sampled times precede the reports (26 Feb 14:05 vs 14:13; 12 Mar 16:50 vs 16:59; 26 Mar 15:10 vs 15:19). The change does not explain the Thursday-only pattern."
+        },
+        {
+          "statement": "An unrecorded weekly job or event on Thursday afternoons makes resolver 10.20.0.5, or the path to it, unavailable. CHG0000024 only exposed VPN clients to it.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "log",
+              "ref": "vpn-gw-01",
+              "quote": "client DNS push: secondary resolver 10.20.0.5 unreachable",
+              "supports": "The resolver is reported unreachable only on six Thursdays, which points to something periodic."
+            }
+          ],
+          "contradicting": [],
+          "how_tested": "Checked the strict 7-day cadence, the change list for vpn-gw-01, idp-01 and fw-edge-01 up to 27 Feb, WARN+ log patterns for these CIs, and a log search for 10.20.0. addresses. No job, resolver host or firewall event was found. This complements the first hypothesis: it would be the trigger, not the reason clients use the resolver."
+        },
+        {
+          "statement": "The identity provider changes (CHG0000022 token cache TTL set to 0, or CHG0000023 DNS zone scavenging) cause the failure to reach internal apps.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "directory lookup latency 4.2s p95 (threshold 1.0s)",
+              "supports": "idp-01, a dependency, was degraded during the period."
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000023",
+              "quote": "Zone scavenging interval 7d -> 14d. No record changes.",
+              "supports": "No DNS records were altered."
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0000628",
+              "quote": "every internal site says the server cannot be found.",
+              "supports": "This is a name resolution failure, not slow or failed authentication."
+            }
+          ],
+          "how_tested": "CHG0000022 matches the idp-01 latency warnings (20 days from 23 Feb), not a Thursday-only pattern, and the reported symptom is name resolution. CHG0000023 changed the scavenging interval only, with no record changes."
+        }
+      ],
+      "selected_root_cause": "CHG0000024 added an unreliable secondary DNS resolver, 10.20.0.5, to the options pushed to VPN clients. When it is unreachable (seen on six Thursdays), internal (corp.internal) name resolution times out while the VPN stays connected. Why it is unreachable on Thursdays is undetermined.",
+      "causal_change": "CHG0000024",
+      "confidence": "medium",
+      "evidence_sufficiency": "partial",
+      "five_whys": [
+        "Why could users not open internal sites and apps? Internal names did not resolve, although the VPN showed connected.",
+        "Why did names not resolve? DNS queries for corp.internal timed out at the VPN gateway's DNS relay.",
+        "Why did the queries time out? The secondary resolver 10.20.0.5 pushed to clients was unreachable at those times. The link between the two rests on matching log times.",
+        "Why were clients using that resolver? CHG0000024 added it to the pushed DNS servers on 24 Feb.",
+        "Why did an unreachable resolver get into service and stay there? Not established. The evidence suggests its availability was not verified or monitored, but the change record does not say what testing was done. The reason for the Thursday-afternoon outage is also unknown."
+      ],
+      "rejected_changes": [
+        {
+          "change": "CHG0000008",
+          "reason": "It cut the phase2 SA lifetime to 3600s. This matches the rekey failures and tunnel teardowns, which start on 27 Jan, are spread over 28 days and fit disconnects (likely C3), not DNS failure with the tunnel up. It predates these incidents by a month."
+        },
+        {
+          "change": "CHG0000009",
+          "reason": "Removed only unreferenced address objects with no active rules modified, a month before first_seen. No matching log signature."
+        },
+        {
+          "change": "CHG0000015",
+          "reason": "Changed an MFA authenticator setting only. No DNS mechanism."
+        },
+        {
+          "change": "CHG0000022",
+          "reason": "Its token cache change matches idp-01 latency warnings, not Thursday-only name resolution failures."
+        },
+        {
+          "change": "CHG0000023",
+          "reason": "Changed the DNS scavenging interval with no record changes. It does not explain the 10.20.0.5 unreachability."
+        },
+        {
+          "change": "CHG0000025",
+          "reason": "Planned for 26 Feb 21:00, after first_seen (26 Feb 14:13), so it cannot be the cause."
+        }
+      ],
+      "workaround": "What the service desk did: disconnect and reconnect the VPN (\"Disconnected and reconnected VPN, names resolve again.\"), or flush the client DNS cache and reconnect (\"Flushed DNS on the client and reconnected. Working.\"). These notes come from the sampled incidents and give temporary relief only.",
+      "permanent_fix": "Recommended, for Network Operations to raise as a change: remove 10.20.0.5 from the DNS servers pushed to VPN clients (back out that part of CHG0000024). Re-add it only after its owner has found and fixed the Thursday-afternoon unavailability. Add monitoring of each pushed resolver from the VPN client network, and require a reachability test for DNS option changes. Verify over at least two following Thursdays that the dns-relay timeouts and incidents do not recur.",
+      "open_questions": [
+        "What is 10.20.0.5, who owns it, and what runs on it or on its network path on Thursdays between 14:00 and 17:00 UTC (backup, patching, scan, reboot, scheduled job)?",
+        "Was 10.20.0.5 ever reachable from the VPN client pool, and was it tested when CHG0000024 was implemented?",
+        "Why did clients not fall back to the primary resolver 10.20.0.2? Was the primary also failing at those times?",
+        "Are there later incidents or Thursdays after 2 April, and was 10.20.0.5 changed or removed since then?",
+        "The sibling check (find_siblings) and incident keyword search were denied by the session's permission mode, so there may be related incidents that are not in this list. Someone with access should run that check."
+      ]
+    },
+    "verification": {
+      "evidence_items": 9,
+      "evidence_verified": 9,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  },
+  "C11": {
+    "report": {
+      "candidate_id": "C11",
+      "hypotheses": [
+        {
+          "statement": "An unlogged or unrecorded Wednesday-morning process (for example a scheduled job or an API quota affecting the CRM calendar sync connector) stalls the sync. This is an inference from the cadence only.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "incident",
+              "ref": "INC0000479",
+              "quote": "Sync between the CRM and my calendar looks stuck since this morning.",
+              "supports": "The sync stalls during the morning"
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0001122",
+              "quote": "Triggered a manual resync from the CRM admin page. Items appeared.",
+              "supports": "A manual resync delivers the items, which suggests the scheduled or automatic sync did not process them"
+            }
+          ],
+          "contradicting": [],
+          "how_tested": "Checked cadence with impact_metrics, CRM and idp-01 log patterns at INFO and above, CRM raw logs for 18 Feb, and changes on crm-app-01 and idp-01 from 1 Jan to 19 Feb. No sync job, connector or quota message appeared in what was returned."
+        },
+        {
+          "statement": "Slow directory lookups or token cache bypass on the identity provider idp-01, which CRM depends on, disrupt authentication for the sync.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "directory lookup latency 4.2s p95 (threshold 1.0s)",
+              "supports": "The dependency showed morning degradation during part of the incident period"
+            },
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "token cache bypass for 6 relying parties",
+              "supports": "Token handling was degraded on the dependency"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "directory lookup latency 4.2s p95 (threshold 1.0s)",
+              "supports": "First seen 23 Feb, after the first incident on 18 Feb. It occurs on many non-Wednesdays and was not logged on 18 Mar, 25 Mar or 1 Apr, all incident days"
+            }
+          ],
+          "how_tested": "Compared the dates of idp-01 latency warnings with the incident Wednesdays and with first_seen, and looked for an explaining change on idp-01."
+        },
+        {
+          "statement": "CRM application patch 5.4.2 (CHG0000020) broke the calendar sync.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000020",
+              "quote": "CRM application patch 5.4.2",
+              "supports": "It was applied to the affected CI five days before the first incident"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000020",
+              "quote": "No changes to integrations, connectors or sync jobs.",
+              "supports": "The change record shows no mechanism that would affect calendar sync"
+            }
+          ],
+          "how_tested": "Checked timing (13 Feb, before first_seen on 18 Feb), CI match, mechanism in change_details and log signature. It fails the mechanism and log tests."
+        }
+      ],
+      "selected_root_cause": "undetermined",
+      "causal_change": null,
+      "confidence": "low",
+      "evidence_sufficiency": "insufficient",
+      "five_whys": [
+        "Why are CRM meetings, activities and tasks missing or late in Outlook? The CRM-to-calendar sync appears stuck or lagging.",
+        "Why does it appear stuck? Items appear after a manual resync, so the automatic sync probably did not process them in time (inference).",
+        "Why did the automatic sync not process them? Undetermined: no sync job or connector messages were found in the logs examined.",
+        "Why only on Wednesdays, about 09:00-12:00 UTC? Undetermined: a weekly job, load peak or external quota is possible but untested.",
+        "Why can it not be traced? The evidence available shows no logging of sync runs or failures, and no recorded change explains it (the logging gap is an inference)."
+      ],
+      "rejected_changes": [
+        {
+          "change": "CHG0000020",
+          "reason": "Right CI and timing, but the details state there were no changes to integrations, connectors or sync jobs, and no log signature matches. It also gives no reason for a Wednesday-only pattern."
+        },
+        {
+          "change": "CHG0000015",
+          "reason": "MFA number matching on idp-01 (8 Feb). The details say it was an authenticator setting only, with no change to session or token lifetimes. No mechanism or matching log signature for calendar sync."
+        }
+      ],
+      "workaround": "Trigger a manual resync from the CRM admin page, then confirm the items appear in the user's calendar. This is what the service desk did on the incidents read (INC0000479, INC0000990, INC0001122, INC0001261). On Wednesdays, a proactive resync and sync check during 09:00-12:00 UTC could reduce user reports; this is a suggestion that has not been tested.",
+      "permanent_fix": "No permanent fix can be specified until the cause is known. Application Support should: (1) enable logging of each calendar sync run, including start, end, item counts, queue depth, errors and responses from the calendar API; (2) list all Wednesday scheduled jobs on the CRM, the connector, Exchange/Outlook and any gateway, including jobs not recorded as changes; (3) check calendar API throttling or quota for Wednesday mornings; (4) capture these during the next affected Wednesday; (5) alert on sync backlog.",
+      "open_questions": [
+        "What runs the CRM-to-calendar sync, and where does it log? No sync-related log lines were found, and the CRM raw log search for 18 Feb at INFO and above returned nothing.",
+        "Is there a Wednesday-morning job, maintenance window, mail platform task or API quota reset that is not in the change records? The CMDB lists only idp-01 as a dependency, so the calendar or mail service and the sync connector may be missing from it.",
+        "Is crm-app-01's api-gw-01 traffic related to the sync? The 429 errors ('upstream api-gw-01 returned 429 Too Many Requests', with export job aborts) start on 9 Mar, after first_seen, and were seen first and last in the afternoon. They look like a separate export problem that may merit its own problem record.",
+        "Did the problem continue after 1 Apr? The candidate's incidents end there and this investigation did not establish whether later ones exist.",
+        "The sibling check (find_siblings) and incident search (search_incidents) were denied by the session's permission mode, so the list of 18 incidents has not been checked for missing or related incidents. Grant those tools and rerun if completeness matters.",
+        "Only 4 of the 18 incident records were read, so resolution notes for the other 14 are unverified."
+      ]
+    },
+    "verification": {
+      "evidence_items": 7,
+      "evidence_verified": 7,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  },
+  "C12": {
+    "report": {
+      "candidate_id": "C12",
+      "hypotheses": [
+        {
+          "statement": "CHG0000007 (25 Jan) moved the GL_CONSOLIDATION batch job from 02:00 to 17:00 on the last business day, with no resource limits. The job now runs while Finance runs period-close reports. It contends for GL_BALANCES, the report waits on locks, and it hits the 300s timeout. That GL_CONSOLIDATION is what holds the lock is inferred; no log names the blocking session.",
+          "confidence": "medium",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000007",
+              "quote": "Job GL_CONSOLIDATION: start 02:00 -> 17:00 on last business day. Other jobs unchanged. No resource limits set on the job.",
+              "supports": "The job was moved into the month-end working window, unthrottled, five days before the first incident."
+            },
+            {
+              "kind": "log",
+              "ref": "erp-app-01",
+              "quote": "scheduler: job GL_CONSOLIDATION started (window 17:00)",
+              "supports": "The job ran in the new window on each of the three incident days."
+            },
+            {
+              "kind": "log",
+              "ref": "erp-app-01",
+              "quote": "db lock wait 48s on table GL_BALANCES",
+              "supports": "Database lock contention on a general ledger table on the same three days."
+            },
+            {
+              "kind": "log",
+              "ref": "erp-app-01",
+              "quote": "report service timeout after 300s: GL_PERIOD_CLOSE",
+              "supports": "The period-close report times out, which is the user-visible symptom."
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0000230",
+              "quote": "Report re-run after the batch job finished. Worked on second attempt.",
+              "supports": "The report succeeds once the batch job is no longer running."
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "erp-app-01",
+              "quote": "scheduler: job GL_CONSOLIDATION started (window 17:00)",
+              "supports": "This line is stamped after the first failure signs: 17:33 v lock wait 17:31 on 30 Jan; 18:04 v timeout 17:58 and lock wait 18:02 on 27 Feb; 18:06 v lock wait and timeout 18:05 on 31 Mar. It may be logged late, but that is not shown."
+            }
+          ],
+          "how_tested": "Timing: landed 25 Jan, 5 days before first_seen (30 Jan 17:51); it was the first month end after the change in this data. CI: on erp-app-01 itself. Mechanism: the job was moved into the reporting window. Logs: the GL_BALANCES lock wait, the GL_PERIOD_CLOSE timeout and the job start line each appear 3 times on 3 days, first and last on the incident dates; raw logs for 30 Jan, 27 Feb and 31 Mar confirm all three. Caveat: within each day the order of these lines is not always what the mechanism predicts."
+        },
+        {
+          "statement": "The ERP database statistics refresh (CHG0000010, 26 Jan) changed query plans, making the period-close report slow enough to time out.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000010",
+              "quote": "Refreshed optimizer statistics. No schema or job changes.",
+              "supports": "A database change shortly before onset that could in principle alter query plans."
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000010",
+              "quote": "No schema or job changes.",
+              "supports": "Nothing in the change ties it to a month-end evening pattern."
+            }
+          ],
+          "how_tested": "Timing and dependency fit: 4 days before first_seen, on erp-db-01. Read change_details and looked for database-side signs on the incident days. The change gives no reason why only month end at about 18:00 would suffer, and no matching erp-db-01 slow-query or GL_BALANCES signature appeared in the patterns or in the 30 Jan and 31 Mar raw logs."
+        },
+        {
+          "statement": "Database connection pool exhaustion or general lock contention on erp-db-01, after max_connections was halved (CHG0000027), causes the hangs.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "log",
+              "ref": "erp-db-01",
+              "quote": "connection pool exhausted: 100/100 connections in use, requests waiting",
+              "supports": "A real database-side problem exists and was present on 31 Mar."
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000027",
+              "quote": "max_connections 200 -> 100 (aligned with licence tier). Application server pool size unchanged at 150.",
+              "supports": "Made on 1 Mar, after the problem had already occurred twice."
+            },
+            {
+              "kind": "log",
+              "ref": "erp-db-01",
+              "quote": "lock wait timeout exceeded on table ORDERS",
+              "supports": "A different table from GL_BALANCES, first seen 3 Mar."
+            }
+          ],
+          "how_tested": "Compared timing and signature. The change (1 Mar) and the pool and ORDERS lock errors (from 3 Mar) come after the first incidents on 30 Jan and 27 Feb. The errors are on a different table and at a different time of day in the raw logs checked (about 10:45-11:40)."
+        }
+      ],
+      "selected_root_cause": "CHG0000007 rescheduled the unthrottled GL_CONSOLIDATION batch job from 02:00 to 17:00 on the last business day. It now overlaps period-close reporting, and the resulting contention on GL_BALANCES makes GL_PERIOD_CLOSE reports exceed the 300s timeout. This is the best-supported explanation, at medium confidence: the blocking session has not been observed, and the job start log lines do not consistently come before the errors.",
+      "causal_change": "CHG0000007",
+      "confidence": "medium",
+      "evidence_sufficiency": "sufficient",
+      "five_whys": [
+        "Why can Finance not run period-close reports at month end? The GL_PERIOD_CLOSE report hangs and times out after 300s.",
+        "Why does it time out? It runs while the database is showing 48s lock waits on GL_BALANCES.",
+        "Why is there contention at that time? GL_CONSOLIDATION runs on the last business day in the same late-afternoon window (inferred as the lock holder).",
+        "Why does the job run then? CHG0000007 moved its start from 02:00 to 17:00 and set no resource limits.",
+        "Why was a change that collides with the close allowed? The change was rated low risk and the record shows no assessment of overlap with month-end reporting (inference; the approval history was not available)."
+      ],
+      "rejected_changes": [
+        {
+          "change": "CHG0000001",
+          "reason": "Vendor hotfix on 9 Jan with no config changes; no mechanism for a month-end pattern."
+        },
+        {
+          "change": "CHG0000010",
+          "reason": "Statistics refresh: timing fits, but no mechanism for a month-end evening pattern and no matching log signature."
+        },
+        {
+          "change": "CHG0000013",
+          "reason": "Index rebuild on 4 Feb, after first_seen (30 Jan)."
+        },
+        {
+          "change": "CHG0000015",
+          "reason": "MFA number matching on 8 Feb, after first_seen."
+        },
+        {
+          "change": "CHG0000022",
+          "reason": "Identity provider tuning on 20 Feb, after first_seen."
+        },
+        {
+          "change": "CHG0000023",
+          "reason": "DNS scavenging change on 23 Feb, after first_seen."
+        },
+        {
+          "change": "CHG0000025",
+          "reason": "IdP certificate rotation on 26 Feb, after first_seen."
+        },
+        {
+          "change": "CHG0000026",
+          "reason": "Reporting pool increase on 28 Feb, after first_seen; incidents continued on 31 Mar."
+        },
+        {
+          "change": "CHG0000027",
+          "reason": "max_connections reduction on 1 Mar, after first_seen. It may explain the separate ORDERS and pool exhaustion errors from 3 Mar, which should be raised as their own problem."
+        }
+      ],
+      "workaround": "As the service desk did: wait until GL_CONSOLIDATION has finished, then re-run the report (\"Report re-run after the batch job finished. Worked on second attempt.\"), or advise the user to retry later in the evening. Ahead of the next month end, tell Finance to run close reports before 17:00 UTC or after the job completes.",
+      "permanent_fix": "Recommendation, to go through change management: move GL_CONSOLIDATION out of the period-close reporting window, for example back to 02:00, after first confirming why it was moved. If it must run in the evening, set resource limits, reduce its locking on GL_BALANCES (smaller commits or a reporting snapshot), and schedule reports after it. Add month-end overlap to the risk check for scheduler changes. Verify at the next month end that there are no GL_BALANCES lock waits or GL_PERIOD_CLOSE timeouts.",
+      "open_questions": [
+        "Sibling check not done: find_siblings and search_incidents were both denied by the session's permission mode. The 8 listed incidents may not be the full set, so counts and impact could be understated. Allow one of these tools to close the gap.",
+        "Why is the job start logged at 17:33-18:06 when the window is 17:00, and sometimes after the first errors? Check the scheduler's actual start and end times.",
+        "Which session holds the GL_BALANCES lock? Capture database blocking data at the next month-end close, around 17:00-19:00 UTC.",
+        "Did month-end reports work before 25 Jan? The log patterns seen start in January 2026, so there is no 31 December baseline.",
+        "Has the problem recurred since 31 Mar, and has the job schedule changed since? The changes and incidents reviewed here do not cover April onwards.",
+        "Why was GL_CONSOLIDATION moved to 17:00? Application Support should confirm before it is moved again."
+      ]
+    },
+    "verification": {
+      "evidence_items": 11,
+      "evidence_verified": 11,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  }
+}
