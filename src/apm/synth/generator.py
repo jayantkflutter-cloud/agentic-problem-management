@@ -1,0 +1,310 @@
+"""Deterministic generator for a synthetic ITSM environment with known ground truth."""
+
+from __future__ import annotations
+
+import json
+import random
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from dataclasses import replace
+
+from .scenarios import (
+    BACKGROUND_CHANGES,
+    CMDB_EXTRA,
+    DECOY_CHANGES,
+    HARD2_DECOY_CHANGES,
+    HARD2_SCENARIOS,
+    HARD3_DECOY_CHANGES,
+    HARD3_SCENARIOS,
+    HARD4_DECOY_CHANGES,
+    HARD4_SCENARIOS,
+    HARD_DECOY_CHANGES,
+    HARD_NEGATIVES,
+    HARD_NEGATIVES_EXTRA,
+    HARD_SCENARIOS,
+    HR_DRIFT,
+    NOISE_TEMPLATES,
+    NOISE_TEMPLATES_EXTRA,
+    RCA_PATTERNS,
+    SCENARIOS,
+    Scenario,
+)
+
+PROFILES = ("easy", "hard", "hard2", "hard3", "hard4")
+
+START = datetime(2026, 1, 5, 0, 0, tzinfo=timezone.utc)  # a Monday
+BENIGN_LOGS = (
+    ("INFO", "health check ok"),
+    ("INFO", "scheduled backup completed"),
+    ("INFO", "certificate check passed"),
+    ("INFO", "connection pool size 20/50"),
+    ("DEBUG", "cache hit ratio 0.91"),
+)
+RED_HERRING_LOGS = (
+    ("WARN", "slow query detected (1.2s)"),
+    ("WARN", "retrying upstream request (attempt 2)"),
+    ("ERROR", "transient DNS lookup failure, retry succeeded"),
+    ("WARN", "clock drift 180ms corrected"),
+)
+
+CMDB = [
+    {"ci": "vpn-gw-01", "type": "network", "service": "Remote Access", "owner": "Network Operations", "depends_on": ["idp-01", "fw-edge-01"]},
+    {"ci": "fw-edge-01", "type": "network", "service": "Network Security", "owner": "Security Operations", "depends_on": []},
+    {"ci": "idp-01", "type": "identity", "service": "Identity", "owner": "Identity and Access", "depends_on": []},
+    {"ci": "hr-portal-app-01", "type": "application", "service": "HR Portal", "owner": "Application Support", "depends_on": ["hr-portal-db-01", "idp-01"]},
+    {"ci": "hr-portal-db-01", "type": "database", "service": "HR Portal", "owner": "Database Administration", "depends_on": []},
+    {"ci": "fs-share-01", "type": "storage", "service": "File Services", "owner": "Infrastructure Operations", "depends_on": []},
+    {"ci": "mail-gw-01", "type": "application", "service": "Email", "owner": "Messaging", "depends_on": ["idp-01"]},
+    {"ci": "erp-app-01", "type": "application", "service": "ERP", "owner": "Application Support", "depends_on": ["erp-db-01", "idp-01"]},
+    {"ci": "erp-db-01", "type": "database", "service": "ERP", "owner": "Database Administration", "depends_on": []},
+    {"ci": "crm-app-01", "type": "application", "service": "CRM", "owner": "Application Support", "depends_on": ["idp-01"]},
+    {"ci": "print-srv-01", "type": "server", "service": "Printing", "owner": "Service Desk", "depends_on": []},
+    {"ci": "wifi-ctrl-01", "type": "network", "service": "Wireless", "owner": "Network Operations", "depends_on": []},
+    {"ci": "laptop-fleet", "type": "endpoint", "service": "End User Computing", "owner": "End User Computing", "depends_on": []},
+]
+_GROUP_BY_CI = {c["ci"]: c["owner"] for c in CMDB}
+
+
+def _iso(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+@dataclass
+class Environment:
+    seed: int
+    days: int
+    cmdb: list[dict]
+    incidents: list[dict]
+    changes: list[dict]
+    logs: list[dict]
+    ground_truth: dict = field(default_factory=dict)
+
+    def write(self, out_dir: str | Path) -> Path:
+        """Write the observable data and, separately, the hidden ground truth."""
+        out = Path(out_dir)
+        (out / "env").mkdir(parents=True, exist_ok=True)
+        (out / "eval").mkdir(parents=True, exist_ok=True)
+        for name, rows in (("incidents", self.incidents), ("changes", self.changes), ("logs", self.logs)):
+            with open(out / "env" / f"{name}.jsonl", "w", encoding="utf-8") as f:
+                for row in rows:
+                    f.write(json.dumps(row) + "\n")
+        (out / "env" / "cmdb.json").write_text(json.dumps(self.cmdb, indent=2), encoding="utf-8")
+        # Agents must never read this directory.
+        (out / "eval" / "ground_truth.json").write_text(json.dumps(self.ground_truth, indent=2), encoding="utf-8")
+        return out
+
+
+def _occurrence_days(rng: random.Random, sc: Scenario, days: int) -> list[int]:
+    """Days on which the problem manifests, from onset to the end of the window."""
+    out = []
+    for d in range(sc.onset_day + 1, days):
+        date = START + timedelta(days=d)
+        if sc.month_end:
+            nxt = date + timedelta(days=1)
+            while nxt.weekday() >= 5:
+                nxt += timedelta(days=1)
+            if date.weekday() < 5 and nxt.month != date.month:
+                out.append(d)
+        elif sc.weekday is not None:
+            if date.weekday() == sc.weekday:
+                out.append(d)
+        elif date.weekday() < 5 and rng.random() < 1.0 / sc.gap_days:
+            out.append(d)
+    return out
+
+
+def generate(seed: int = 42, days: int = 90, noise_incidents: int | None = None, profile: str = "easy") -> Environment:
+    """profile "easy": 3 large problems, light noise. "hard": adds a rare month-end problem, a second
+    problem on the VPN CI, symptom drift, more lookalikes and about 5x the noise."""
+    if profile not in PROFILES:
+        raise ValueError(f"profile must be one of {PROFILES}")
+    hard = profile in ("hard", "hard2", "hard3", "hard4")
+    rng = random.Random(seed)
+    scenarios: tuple[Scenario, ...] = SCENARIOS
+    decoys = DECOY_CHANGES
+    negatives = HARD_NEGATIVES
+    noise_templates = NOISE_TEMPLATES
+    if hard:
+        scenarios = tuple(replace(s, **HR_DRIFT) if s.id == "P-HRPORTAL-LEAK" else s for s in SCENARIOS) + HARD_SCENARIOS
+        decoys = DECOY_CHANGES + HARD_DECOY_CHANGES
+        negatives = HARD_NEGATIVES + HARD_NEGATIVES_EXTRA
+        noise_templates = NOISE_TEMPLATES + NOISE_TEMPLATES_EXTRA
+    if profile in ("hard2", "hard3", "hard4"):
+        scenarios = scenarios + HARD2_SCENARIOS
+        decoys = decoys + HARD2_DECOY_CHANGES
+    if profile in ("hard3", "hard4"):
+        scenarios = scenarios + HARD3_SCENARIOS
+        decoys = decoys + HARD3_DECOY_CHANGES
+    cmdb = list(CMDB)
+    if profile == "hard4":
+        scenarios = scenarios + HARD4_SCENARIOS
+        decoys = decoys + HARD4_DECOY_CHANGES
+        cmdb = cmdb + [dict(c) for c in CMDB_EXTRA]
+    group_by_ci = {c["ci"]: c["owner"] for c in cmdb}
+    if noise_incidents is None:
+        noise_incidents = 700 if hard else 140
+    if days <= max(sc.onset_day for sc in scenarios) + 14:
+        raise ValueError("days is too short for the scenario onsets")
+
+    # Changes
+    changes: list[dict] = []
+    key_for: dict[str, dict] = {}
+
+    def add_change(key, day, ci, summary, details, ctype, risk, group):
+        start = START + timedelta(days=day, hours=rng.choice([18, 19, 20, 21]))
+        row = {
+            "key": key,  # internal; removed before writing
+            "short_description": summary,
+            "ci": ci,
+            "type": ctype,
+            "risk": risk,
+            "implemented_by": group,
+            "planned_start": _iso(start),
+            "planned_end": _iso(start + timedelta(hours=rng.choice([1, 2, 3]))),
+            "state": "Closed Successful",
+            "change_details": details,
+        }
+        changes.append(row)
+        key_for[key] = row
+
+    for sc in scenarios:
+        if sc.undetermined and not sc.cause_change_summary:
+            continue  # no change record exists for this problem's cause
+        lci = sc.cause_ci or sc.ci  # an ambiguous change (undetermined problems) also lands here
+        add_change(sc.id, sc.onset_day, lci, sc.cause_change_summary, sc.cause_change_details,
+                   sc.cause_change_type, sc.cause_change_risk, group_by_ci[lci])
+    for d in decoys:
+        add_change(d["key"], d["onset_day"], d["ci"], d["summary"], d["details"], d["type"], d["risk"], d["group"])
+    for ci, summary, details, ctype, risk, group in BACKGROUND_CHANGES:
+        add_change(f"BG-{len(changes)}", rng.randint(1, days - 2), ci, summary, details, ctype, risk, group)
+    changes.sort(key=lambda c: c["planned_start"])
+    for i, c in enumerate(changes, start=1):
+        c["number"] = f"CHG{i:07d}"
+    change_number = {c["key"]: c["number"] for c in changes}
+
+    # Incidents and logs
+    incidents: list[dict] = []
+    logs: list[dict] = []
+    incident_scenario: dict[str, str | None] = {}  # filled after numbering, keyed by temp id
+
+    def new_incident(opened, ci, short, desc, category, group, priority, users, resolution, code, scenario):
+        resolved = opened + timedelta(minutes=rng.randint(20, 240))
+        row = {
+            "_tmp": len(incidents),
+            "opened_at": _iso(opened),
+            "resolved_at": _iso(resolved),
+            "caller": f"USR-{rng.randint(1, 400):04d}",  # pseudonymous id, no real people
+            "short_description": short,
+            "description": desc,
+            "ci": ci,
+            "service": next(c["service"] for c in cmdb if c["ci"] == ci),
+            "category": category,
+            "priority": priority,
+            "assignment_group": group,
+            "affected_users": users,
+            "state": "Resolved",
+            "resolution_code": code,
+            "resolution_notes": resolution,
+            "problem_id": None,
+        }
+        incidents.append(row)
+        incident_scenario[row["_tmp"]] = scenario
+
+    for sc in scenarios:
+        for d in _occurrence_days(rng, sc, days):
+            event = START + timedelta(days=d, hours=rng.randint(*sc.hours), minutes=rng.randint(0, 59))
+            for level, msg in sc.log_lines:
+                logs.append({"ts": _iso(event - timedelta(minutes=rng.randint(0, 6))), "ci": sc.cause_ci or sc.ci, "level": level, "message": msg})
+            for level, msg in sc.symptom_log_lines:  # lines on the CI users report against
+                logs.append({"ts": _iso(event - timedelta(minutes=rng.randint(0, 6))), "ci": sc.ci, "level": level, "message": msg})
+            drifted = sc.drift_day is not None and d >= sc.drift_day
+            symptoms = sc.drift_symptoms + sc.symptoms if drifted else sc.symptoms
+            descs = sc.drift_descriptions + sc.descriptions if drifted else sc.descriptions
+            for _ in range(rng.randint(*sc.burst)):
+                opened = event + timedelta(minutes=rng.randint(2, 40))
+                if sc.per_ci_symptoms:  # one problem reported against several CIs
+                    inc_ci, ci_syms = rng.choice(sc.per_ci_symptoms)
+                    sym = rng.choice(ci_syms)
+                else:
+                    inc_ci, sym = sc.ci, rng.choice(symptoms)
+                new_incident(
+                    opened, inc_ci, sym, rng.choice(descs), sc.category,
+                    "Service Desk", rng.choices(["P2", "P3", "P4"], [2, 5, 3])[0],
+                    rng.randint(*sc.affected_users), rng.choice(sc.resolution_notes), "Workaround", sc.id,
+                )
+
+    for sc in scenarios:  # loud lines that are NOT the cause: present before onset too
+        if not sc.background_logs:
+            continue
+        for d in range(days):
+            if (START + timedelta(days=d)).weekday() < 5 and rng.random() < 0.45:
+                for level, msg in sc.background_logs:
+                    logs.append({"ts": _iso(START + timedelta(days=d, hours=rng.randint(8, 18), minutes=rng.randint(0, 59))),
+                                 "ci": sc.cause_ci or sc.ci, "level": level, "message": msg})
+
+    for _ in range(noise_incidents):
+        group, _svc, ci, short, desc, resolution = rng.choice(noise_templates)
+        opened = START + timedelta(days=rng.randint(0, days - 1), hours=rng.randint(7, 18), minutes=rng.randint(0, 59))
+        cat = {"End User Computing": "Hardware", "Printing": "Hardware", "Email": "Application",
+               "Wireless": "Network", "Identity": "Access", "File Services": "Infrastructure"}.get(_svc, "Application")
+        new_incident(opened, ci, short, desc, cat, group, rng.choices(["P3", "P4"], [3, 7])[0],
+                     1, resolution, "Solution provided", None)
+
+    for hn in negatives:
+        for _ in range(rng.randint(*((8, 15) if hard else (3, 5)))):
+            opened = START + timedelta(days=rng.randint(0, days - 1), hours=rng.randint(7, 18), minutes=rng.randint(0, 59))
+            new_incident(opened, hn["ci"], hn["short"], hn["desc"], hn["category"], hn["group"], "P4",
+                         1, hn["resolution"], "Solution provided", None)
+
+    # Number incidents chronologically and map ground truth
+    incidents.sort(key=lambda r: r["opened_at"])
+    truth_incidents: dict[str, list[str]] = {sc.id: [] for sc in scenarios}
+    for i, row in enumerate(incidents, start=1):
+        row["number"] = f"INC{i:07d}"
+        sid = incident_scenario[row.pop("_tmp")]
+        if sid:
+            truth_incidents[sid].append(row["number"])
+
+    # Background logs: benign chatter plus red herrings on random CIs
+    for _ in range(900):
+        ci = rng.choice(cmdb)["ci"]
+        level, msg = rng.choice(BENIGN_LOGS)
+        logs.append({"ts": _iso(START + timedelta(days=rng.randint(0, days - 1), seconds=rng.randint(0, 86399))), "ci": ci, "level": level, "message": msg})
+    for _ in range(120):
+        ci = rng.choice(cmdb)["ci"]
+        level, msg = rng.choice(RED_HERRING_LOGS)
+        logs.append({"ts": _iso(START + timedelta(days=rng.randint(0, days - 1), seconds=rng.randint(0, 86399))), "ci": ci, "level": level, "message": msg})
+    logs.sort(key=lambda r: r["ts"])
+
+    # Ground truth (kept apart from the observable data)
+    truth_problems = []
+    for sc in scenarios:
+        nums = truth_incidents[sc.id]
+        truth_problems.append({
+            "id": sc.id,
+            "title": sc.title,
+            "ci": sc.ci,
+            "root_cause": sc.root_cause,
+            "causal_change": None if sc.undetermined else change_number.get(sc.id),
+            "expected_undetermined": sc.undetermined,
+            "ambiguous_change": change_number.get(sc.id) if sc.undetermined else None,
+            "incident_numbers": nums,
+            "incident_count": len(nums),
+            "workaround": sc.workaround,
+            "permanent_fix": sc.permanent_fix,
+            "mechanism_patterns": list(RCA_PATTERNS[sc.id]),
+        })
+    ground_truth = {
+        "seed": seed,
+        "profile": profile,
+        "days": days,
+        "problems": truth_problems,
+        "decoy_changes": [change_number[d["key"]] for d in decoys],
+        "hard_negative_cis": sorted({hn["ci"] for hn in negatives}),
+    }
+
+    for c in changes:
+        c.pop("key")
+    return Environment(seed, days, cmdb, incidents, changes, logs, ground_truth)

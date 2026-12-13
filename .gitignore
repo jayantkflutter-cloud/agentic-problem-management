@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+*.egg-info/
+.pytest_cache/
+# generated environments; regenerate with `apm-generate --seed N`
+data/*
+!data/.gitkeep
+out/
+# benchmark run output
+bench*/
+bench*_result.txt
+.claude/

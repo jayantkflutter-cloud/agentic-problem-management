@@ -1,0 +1,235 @@
+{
+  "candidate_id": "C8",
+  "status": "pending_approval",
+  "candidate": {
+    "id": "C8",
+    "title": "CRM report and data exports fail or never finish in the afternoon",
+    "ci": "crm-app-01",
+    "service": "CRM",
+    "incident_numbers": [
+      "INC0000825",
+      "INC0000826",
+      "INC0000827",
+      "INC0000849",
+      "INC0000850",
+      "INC0000851",
+      "INC0000876",
+      "INC0000877",
+      "INC0000899",
+      "INC0000900",
+      "INC0000901",
+      "INC0000903",
+      "INC0000920",
+      "INC0000921",
+      "INC0000998",
+      "INC0000999",
+      "INC0001000",
+      "INC0001032",
+      "INC0001033",
+      "INC0001095",
+      "INC0001096",
+      "INC0001098",
+      "INC0001117",
+      "INC0001118",
+      "INC0001153",
+      "INC0001154",
+      "INC0001155",
+      "INC0001178",
+      "INC0001179",
+      "INC0001180",
+      "INC0001181",
+      "INC0001243",
+      "INC0001244",
+      "INC0001245",
+      "INC0001318",
+      "INC0001319",
+      "INC0001320",
+      "INC0001321"
+    ],
+    "symptom_summary": "Excel, bulk, report and data exports stall or error.",
+    "recurrence_pattern": "Afternoons, 14:00-18:00 UTC, from 9 Mar to 3 Apr. 38 incidents on 13 days, mean gap 2.1 days.",
+    "why_not_noise": "No export failures of this kind before 9 Mar, then repeated afternoon clusters.",
+    "confidence": "high"
+  },
+  "triage": {
+    "candidate_id": "C8",
+    "priority": "P4",
+    "impact_score": 28.5,
+    "incident_count": 38,
+    "estimated_user_hours_lost": 1517.1,
+    "dependent_cis": [],
+    "rationale": "CRM exports failing in the afternoon. Impact score of 28.5 is just below the P3 threshold of 30. Not raised: crm-app-01 has no dependents, and the metrics do not show the cadence accelerating. It is the first P4 to re-check, with 12 of 38 tickets at P2 and a short mean gap of 2.1 days since 9 Mar.",
+    "recommended_next_step": "Assign to Application Support to review CRM export job logs for 14:00-18:00 UTC and changes made just before 9 Mar (start from INC0000825)."
+  },
+  "rca": {
+    "report": {
+      "candidate_id": "C8",
+      "hypotheses": [
+        {
+          "statement": "H1: CHG0000029 (6 Mar) put a default limit of 100 requests per minute per client on api-gw-01. CRM export jobs exceed it, get HTTP 429, use up 5 retries and abort.",
+          "confidence": "high",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000029",
+              "quote": "Applied default policy: rate limit 100 req/min per client for all consumers.",
+              "supports": "A new limit applying to every gateway client, including CRM, before the first failure"
+            },
+            {
+              "kind": "log",
+              "ref": "api-gw-01",
+              "quote": "rate limit exceeded for client crm-app-01: 100 req/min",
+              "supports": "The gateway throttled CRM at exactly the limit the change set"
+            },
+            {
+              "kind": "log",
+              "ref": "crm-app-01",
+              "quote": "upstream api-gw-01 returned 429 Too Many Requests",
+              "supports": "CRM received the throttling response"
+            },
+            {
+              "kind": "log",
+              "ref": "crm-app-01",
+              "quote": "export job aborted after 5 upstream retries",
+              "supports": "The export fails after retries, which is the user-visible symptom"
+            },
+            {
+              "kind": "incident",
+              "ref": "INC0000825",
+              "quote": "Ran the export again after an hour; it completed.",
+              "supports": "Failures are temporary and clear on a later run, as expected with load-dependent throttling (inference)"
+            }
+          ],
+          "contradicting": [],
+          "how_tested": "Timing: the change was planned for Fri 6 Mar 18:00-19:00 UTC; the first 429 was logged Mon 9 Mar 14:14 and the first incident opened 14:38. Relation: api-gw-01 is not listed as a CMDB dependency of crm-app-01, but CRM logs name it as upstream. Mechanism: a per-client rate limit. Logs: the gateway rate-limit warning, the CRM 429 and the CRM export abort each appear 13 times, the CRM two on 13 distinct days, matching the 13 incident days. All 13 gateway and abort timestamps fall on the same dates, minutes apart."
+        },
+        {
+          "statement": "H2: The CRM platform maintenance of 5 Mar (CHG0000028) changed how exports run, for example by raising their request volume, and caused the failures.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000028",
+              "quote": "Per runbook RB-114.",
+              "supports": "Content of the change is not recorded, so its effect on export traffic is unknown"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "api-gw-01",
+              "quote": "rate limit exceeded for client crm-app-01: 100 req/min",
+              "supports": "The logged failure is the gateway limit, which CHG0000029 explains without any CRM-side change"
+            }
+          ],
+          "how_tested": "Timing and CI fit: it was on crm-app-01, four days before the first failure. Mechanism: the change record gives only a runbook reference, so none can be established. Logs: no signature ties to it. It cannot be fully excluded as a contributor to request volume."
+        },
+        {
+          "statement": "H3: Identity provider degradation on the CRM dependency idp-01 (token cache disabled by CHG0000022) makes exports stall or fail.",
+          "confidence": "low",
+          "supporting": [
+            {
+              "kind": "change",
+              "ref": "CHG0000022",
+              "quote": "Token cache TTL 300s -> 0 for federated relying parties (sessions refreshed on every request).",
+              "supports": "A real change with a performance mechanism on a dependency"
+            },
+            {
+              "kind": "log",
+              "ref": "idp-01",
+              "quote": "directory lookup latency 4.2s p95 (threshold 1.0s)",
+              "supports": "idp-01 was degraded during the period"
+            }
+          ],
+          "contradicting": [
+            {
+              "kind": "log",
+              "ref": "crm-app-01",
+              "quote": "upstream api-gw-01 returned 429 Too Many Requests",
+              "supports": "The export failure points to the gateway, not the identity provider"
+            }
+          ],
+          "how_tested": "Relation: idp-01 is a CMDB dependency. Timing: its latency and cache-bypass warnings start 23 Feb, two weeks before any incident in this candidate. Cadence: 20 days of warnings, with first and last occurrences in the morning, against 13 afternoon failure days. Logs: the export failures show 429 from api-gw-01, not an authentication or lookup error."
+        }
+      ],
+      "selected_root_cause": "The API gateway traffic policy update (CHG0000029) applied a default limit of 100 requests per minute to every client. CRM export traffic exceeds that limit, so api-gw-01 returns 429 and the export job aborts after 5 retries.",
+      "causal_change": "CHG0000029",
+      "confidence": "high",
+      "evidence_sufficiency": "sufficient",
+      "five_whys": [
+        "Why did users' exports hang and then error? The CRM export job aborted after 5 upstream retries.",
+        "Why did the retries fail? api-gw-01 answered with 429 Too Many Requests.",
+        "Why did the gateway reject the requests? CRM exceeded its limit of 100 requests per minute, mostly logged between 14:00 and 17:00 UTC.",
+        "Why did CRM have that limit? CHG0000029 applied a default policy to all consumers on 6 Mar.",
+        "Why did a default limit reach CRM without allowance for its export traffic? Inference, to be confirmed: the change did not assess each consumer's peak demand. It was rated low risk, and the CMDB does not show that crm-app-01 depends on api-gw-01, so CRM was probably not seen as affected."
+      ],
+      "rejected_changes": [
+        {
+          "change": "CHG0000028",
+          "reason": "On crm-app-01 and close in time, but its details give only a runbook reference, with no mechanism or log signature. See open questions."
+        },
+        {
+          "change": "CHG0000020",
+          "reason": "Its details state report builder fixes with no changes to integrations, connectors or sync jobs. It landed on 13 Feb, more than three weeks before the first failure."
+        },
+        {
+          "change": "CHG0000015",
+          "reason": "MFA authenticator setting only, with no change to session or token lifetimes. No export mechanism."
+        },
+        {
+          "change": "CHG0000022",
+          "reason": "Plausibly linked to the idp-01 latency warnings, but these start weeks before the export failures and the failures log a gateway 429. Worth checking under a separate problem record."
+        },
+        {
+          "change": "CHG0000023",
+          "reason": "DNS scavenging interval only, with no record changes. No link to gateway throttling."
+        },
+        {
+          "change": "CHG0000025",
+          "reason": "Signing certificate rotation, with no mechanism or log signature matching export throttling."
+        }
+      ],
+      "workaround": "Re-run the failed export after about an hour, or later in the day; the service desk resolution notes I read (INC0000825, INC0000899, INC0001153, INC0001318) show this worked. Advising users to run large exports outside 14:00-18:00 UTC may also help, but that has not been tested.",
+      "permanent_fix": "Recommendations, to go through change management: (1) Integration Team sets a crm-app-01 limit on api-gw-01 sized to measured export peak demand, or exempts the export route, in place of the 100 req/min default. (2) Application Support makes the export job honour Retry-After, back off and pace or batch its requests, so retries do not add to the throttling. (3) Add the crm-app-01 to api-gw-01 dependency to the CMDB. (4) Require a consumer impact assessment for gateway-wide policy changes, and check other gateway clients for the same throttling. (5) Alert on 429s and export aborts. Verify by confirming no rate-limit warnings or export aborts over at least two weeks of afternoons.",
+      "open_questions": [
+        "What request rate do CRM export jobs reach at peak? No request-rate data was seen, and it is needed to size the new limit.",
+        "What did runbook RB-114 (CHG0000028) change on crm-app-01, and did it raise the number of calls per export?",
+        "Are there related CRM incidents outside this list? The sibling check (find_siblings) and incident search (search_incidents) were both denied by the session's permission mode, so this was not checked. The claim that no such failures occurred before 9 Mar rests on the candidate text and on the abort log first appearing on 9 Mar.",
+        "Is the problem still happening after 3 Apr? No rollback or later gateway change appears up to 10 Apr, and the last abort seen is 3 Apr.",
+        "Only 4 of the 38 incidents were read, so the other resolution notes are unconfirmed."
+      ]
+    },
+    "verification": {
+      "evidence_items": 10,
+      "evidence_verified": 10,
+      "evidence_verified_rate": 1.0,
+      "unverified": [],
+      "causal_change_exists": true
+    }
+  },
+  "critic": {
+    "review": {
+      "candidate_id": "C8",
+      "verdict": "approve",
+      "timing_ok": true,
+      "mechanism_ok": true,
+      "log_signature_ok": true,
+      "confidence_ok": true,
+      "issues": [
+        "The report does not mention CHG0000030 (CRM quarterly release, crm-app-01, 31 Mar 21:00, 'Feature release, no schema changes'). It cannot be the cause, because failures began on 9 Mar. It is still a CRM-side change inside the incident window, so check it when sizing the new limit. Failures were logged on 3 Apr, after the release.",
+        "Neither I nor the report could check for sibling or earlier export incidents: find_siblings and search_incidents were denied in this session. The absence of export failures before 9 Mar rests on the logs (no abort or 429 lines earlier) and the candidate text.",
+        "No request-rate data was seen. That CRM export traffic exceeds the limit rests on the gateway warnings. What RB-114 (CHG0000028, 5 Mar) changed is unknown, and it could have raised CRM's request volume. Confirm this before sizing the limit.",
+        "A per-minute limit does not by itself explain why re-running 'after an hour' works. That probably reflects peak load subsiding (inference). The sampled incidents INC0000999 and INC0001321 carry the same resolution note."
+      ],
+      "best_alternative": null,
+      "summary": "The conclusion survives my checks. CHG0000029 (planned 6 Mar) set a 100 req/min per-client limit on api-gw-01, and the first incident was 9 Mar 14:38. The gateway limit warning, the CRM 429 and the CRM export abort each occur 13 times, start on 9 Mar and end on 3 Apr, and I saw no such lines earlier. No other change I reviewed explains the gateway throttling better."
+    }
+  },
+  "checks": [
+    {
+      "code": "not_in_cmdb_path",
+      "severity": "warn",
+      "detail": "api-gw-01 is not a recorded dependency of crm-app-01"
+    }
+  ]
+}
