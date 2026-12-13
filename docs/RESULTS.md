@@ -1,6 +1,25 @@
 # Benchmark results
 
-## Status: detection and triage results are withdrawn pending a re-run
+## Current results: one run on the fixed data
+
+`hard4`, seed 41, model claude-sonnet-5-5, about $4.65 of estimated usage.
+Full output: [results/hard4-seed41.json](results/hard4-seed41.json).
+
+| Measure | Result |
+|---|---|
+| Recurring problems found | 12 of 12, no false ones, full recall and precision |
+| Priority matching the business-impact rule | 12 of 12 |
+| Root cause correct, where one exists | 10 of 10, no decoy picked |
+| Cases with no findable cause, handled honestly | 2 of 2 |
+| Cited quotes found in the data | all |
+| Correct RCAs the Critic approved | 11 of 12 (1 sent back for revision) |
+
+**Read this as a ceiling, not an achievement.** One seed, and a perfect score cannot separate a good design from a
+very good one. A likely reason it is still easy: the 700 noise tickets come from only 24 fixed templates, so noise
+repeats word for word and is simple to recognise. The priority match mostly shows that the agent copied the tool.
+The Critic was not tested against wrong reports in this run.
+
+## Earlier audit: a data leak, now fixed
 
 An audit of this repository found that the synthetic data gave away which tickets belonged to planted problems:
 
@@ -12,12 +31,13 @@ The agents could see these fields, and the saved runs show the Pattern Detective
 The month-end scenario also logged errors before the job that causes them had started (the Critic agent caught this).
 
 Both are fixed in the generator, and `tests/test_no_leaks.py` guards against their return. Priority also changed, to
-include business impact. **The agents have not been re-run on the fixed data**, so there are no current scores.
+include business impact. Scores from before the fix are listed at the end.
 
 ## What a simple rule scores on the fixed data
 
 Grouping tickets by CI or wording, filtered by affected users or resolution code, now finds 0 of the planted
 problems on every profile tried (easy, hard, hard2, hard3, hard4). Detection therefore needs reading the tickets.
+A rule that reads the wording well has not been built, and is the next baseline to beat.
 
 ## Earlier results, on the leaked data (do not quote)
 

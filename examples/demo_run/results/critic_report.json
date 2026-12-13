@@ -1,25 +1,4 @@
 {
-  "C1": {
-    "review": {
-      "candidate_id": "C1",
-      "verdict": "approve",
-      "timing_ok": true,
-      "mechanism_ok": true,
-      "log_signature_ok": true,
-      "confidence_ok": true,
-      "issues": [
-        "The throughput limit is inferred, not measured. No log line I saw records HSM latency, signing activity or message volume. The queue-depth and delay errors show a backlog but do not by themselves identify signing as the bottleneck. Confirm HSM call time and send rate before or during the fix.",
-        "The log values are identical on every occurrence (queue depth 3800, 212 messages delayed), so do not read them as measures of how bad each episode was.",
-        "The workaround is weaker than it reads. The sampled incidents show both flushes and queues draining on their own, and a flush does not remove the per-message signing limit. The records do not say what a flush does.",
-        "Inbound delay is not explained by CHG0000012. The incidents I sampled describe outbound mail or a late-arriving sent message, but I did not check all 99.",
-        "The incident scope is unconfirmed. search_incidents and incident_counts were denied to this review by the session's permission mode, so I could not check for sibling incidents either.",
-        "No change dated 1 April 2026 or later is listed, so nothing shows that CHG0000012 has been backed out or fixed. The last incident is 1 April, the mail-gw-01 logs I searched after that date show only INFO lines, and why the incidents stopped is unknown."
-      ],
-      "best_alternative": null,
-      "summary": "The conclusion survived my checks. CHG0000012 (Friday 30 Jan 18:00) precedes the first incident (Monday 2 Feb 14:40), it moved signing to a roughly 3s per-message HSM call with 4 workers, and delay and queue errors start on 2 Feb and occur on 21 days, matching the 21 incident days in count. I found no listed change that explains the evidence better; the approver should know that the capacity shortfall itself is inferred rather than measured."
-    },
-    "rca_sha": "7b3370f2eec8c44947010a503dbae5bc5a57b7655fc47d3e6f3afca99d43a1ee"
-  },
   "C2": {
     "review": {
       "candidate_id": "C2",
@@ -29,17 +8,36 @@
       "log_signature_ok": true,
       "confidence_ok": true,
       "issues": [
-        "The stop is unexplained. A TTL of 0 should keep bypassing the cache, yet neither warning appears after 2 April in the idp-01 logs I queried (to 12 April), and there is no idp-01 change from 1 April onward. Confirm the live TTL before restoring it or closing the problem.",
-        "The fault is intermittent. The warnings cover 20 of the 29 weekdays from 23 Feb to 2 Apr, so the change alone does not explain which days fail. A load or directory-capacity factor is plausible but not measured. The report lists no contradicting evidence for its main hypothesis, although these points qualify it.",
-        "The link from cache bypass to directory latency is inferred, as the report says. The two warnings occur together, but no directory metrics or load test show that one causes the other.",
-        "Ticket recurrence after 2 April is unchecked. My incident search and incident count queries were also denied by permissions.",
-        "The logs contain DEBUG 'cache hit ratio 0.91' lines both before and after the change (for example 2, 7 and 16 March). The report does not mention them. They may be for other clients or background noise.",
-        "I did not compare the date of every incident with the log days. The incident count of 20 active days and its first and last dates match the 20 warning days."
+        "Onset gap not addressed in the report: the change ran Fri 30 Jan, but Mon 2 Feb (the first weekday after it) shows no queue or delay warning. The first one is Tue 3 Feb 14:54. This fits a load-dependent limit, but no volume data confirms it.",
+        "No log records HSM calls or signing latency (a search for 'sign' on mail-gw-01 returned nothing). The 3s per message and the roughly 4,800 messages an hour limit come from the change record and arithmetic, not measurement.",
+        "The queue depth (3800) and delayed-message count (212) are identical in the log patterns and the 3\u20136 Feb lines, so they should not be used to size the backlog or the fix.",
+        "Before the permanent fix is raised, confirm the outbound volume and HSM latency. Reverting to cached-key signing also needs security approval."
       ],
       "best_alternative": null,
-      "summary": "CHG0000022 survives my checks. It ran on Fri 20 Feb, the first idp-01 warnings and the first incident came on Mon 23 Feb, its record (token cache TTL 300s to 0) fits the symptom, and the cache-bypass and latency warnings each appear on 20 days from 23 Feb to 2 Apr. I found no better explanation among the listed changes, but sign off knowing that the signals stop after 2 April with no recorded revert."
+      "summary": "The conclusion survived my checks. CHG0000012 precedes the first incident (3 Feb 15:02), its recorded change can plausibly cause an outbound backlog, and the queue and delay warnings begin on 3 Feb at 14:54. I found no better explanation among the mail gateway, dependency or other changes around onset; the capacity shortfall itself is still inferred rather than measured."
     },
-    "rca_sha": "b9136163b293e8ad01a8a1489c1d2e3742007441fb93e5dc1f8296ad140eedd3"
+    "rca_sha": "a38bae6eae5928338a67d2c1ab19cb79ebbdd5c64aee68374456fe0bdf6489d3"
+  },
+  "C1": {
+    "review": {
+      "candidate_id": "C1",
+      "verdict": "approve",
+      "timing_ok": true,
+      "mechanism_ok": true,
+      "log_signature_ok": true,
+      "confidence_ok": true,
+      "issues": [
+        "Omitted counter-evidence: idp-01 still logs DEBUG 'cache hit ratio 0.91', the same value as before the change, 10 times after 20 Feb. One is on 11 Mar at 09:47, about 10 minutes before that day's latency and bypass warnings. The report lists no contradicting evidence. The line may be an aggregate or background message, but Identity and Access should confirm what it measures.",
+        "The load link (TTL 0, then more directory lookups, then 4.2s latency) is not measured. No request-rate or directory load data was examined, and the directory is not a separate CI in what the report examined. The report says this is inferred.",
+        "Each warning is logged only once per affected day, and not on every weekday. A permanent TTL of 0 does not by itself explain the quiet weekdays; peak load is an untested guess.",
+        "Day-by-day matching of incidents to warnings is not complete. The counts (23 and 23) and the first and last dates agree, but neither the report nor this review matched every incident date.",
+        "No rollback is recorded: idp-01 has no change after CHG0000025 (26 Feb, certificate rotation, after onset). Check the current TTL before closing, since it may still be 0.",
+        "hr-portal-app-01 has a separate OutOfMemoryError and load balancer removal pattern (from 18 Feb, 9 days, seen in the afternoon). It should be raised as its own problem, as the report suggests."
+      ],
+      "best_alternative": null,
+      "summary": "CHG0000022 (Fri 20 Feb 19:00) holds up: its record sets the token cache TTL to 0. The cache-bypass and directory-latency warnings first appear on Mon 23 Feb at 09:07-09:08, just before the first incident at 09:15, and recur on 23 days, matching the 23 incident days in count and date range. I found no better change. Approve, knowing that the step from cache bypass to directory latency is inferred, and that the report omits some log lines that sit awkwardly with it."
+    },
+    "rca_sha": "55427f33cfceddb13af642ea57a33183ea8a36a3d451e00cfaf0096c3dcf4cc3"
   },
   "C3": {
     "review": {
@@ -50,58 +48,17 @@
       "log_signature_ok": true,
       "confidence_ok": true,
       "issues": [
-        "The peer still set to 28800s is not identified. The only evidence for it is the gateway log line. Find which device or client profile it is before choosing which side to change.",
-        "A lifetime difference alone does not usually make an IKE rekey fail on many platforms, because the lower value is often used or each side rekeys independently. This conclusion depends on the gateway's own 'SA lifetime mismatch' error, so Network Operations should confirm how the peer behaves.",
-        "Do not read the lack of errors after 2 Apr as recovery. The last failure was Thu 2 Apr, and the latest vpn-gw-01 log lines I saw are from 4 Apr. No later vpn-gw-01 change is listed, so assume the mismatch may still be configured.",
-        "Still unexplained: no failure on Mon 26 Jan, failures on only some days, and only late-morning clustering despite a 3600s lifetime.",
-        "Log order is not strictly causal: on 27 Jan the teardown (10:43) is logged before the mismatch error (10:46).",
-        "I checked that error days and incident days agree in count (28) and date range, not date by date for every incident. My incident search was denied by the permission mode, so incidents outside the 101 listed were not looked for.",
-        "Restoring 28800s reverses part of security baseline v3, so it needs security agreement."
+        "The failure is logged only once per affected day, although a 3600s lifetime and reports of hourly drops suggest it should recur during the day. The report records this as an open question.",
+        "No rekey failure is logged on Monday 26 Jan, the first working day after the change. The first one is at 10:43 on 27 Jan. This is also unexplained.",
+        "The peer's 28800s value is known only from the gateway error message. No change record or peer configuration confirms which peer or client profile holds it, so check this before choosing which side to change.",
+        "CHG0000008 was a security baseline change, so returning to 28800s may breach baseline v3. Get security agreement before reverting.",
+        "The change times checked are the planned window; the record shows Closed Successful but no actual implementation time.",
+        "Incident-to-log timing was checked on three incidents only (INC0000193, INC0000416, INC0000874). The 28 incident days and 28 log days match in number, but not every incident was compared by date."
       ],
       "best_alternative": null,
-      "summary": "The conclusion survived my checks. CHG0000008 (25 Jan) cut the phase2 SA lifetime on vpn-gw-01 to 3600s, and a mismatch error quoting local=3600s first appears on 27 Jan, minutes before the first incident. It recurs on 28 days, matching the 28 incident days in count and date range, and I found no other change that explains it better."
+      "summary": "The conclusion survives the checks. CHG0000008 (25 Jan) changed the vpn-gw-01 phase2 lifetime from 28800s to 3600s, and the gateway logs report a mismatch with local=3600s on 28 days from 27 Jan to 2 Apr, each followed by a tunnel teardown. The three incidents sampled were opened 6 to 18 minutes after that day's teardown, and none of the six other changes on the gateway or its dependencies explains the evidence better."
     },
-    "rca_sha": "797cd272394ff775ac5822637f218d6c949e37e363fb6e12e02c3c7bfc70f190"
-  },
-  "C9": {
-    "review": {
-      "candidate_id": "C9",
-      "verdict": "approve",
-      "timing_ok": true,
-      "mechanism_ok": true,
-      "log_signature_ok": true,
-      "confidence_ok": true,
-      "issues": [
-        "No heap dump, heap trend or cache size data was seen. That SessionProfileCache is what fills the heap rests on the release notes plus the OutOfMemoryError timing.",
-        "The report's causal order (GC thrash and OOM, then removal from the load balancer) is not strictly shown. On some days the health check failure is logged first, e.g. 10 Feb 13:04 against OOM at 13:09, and 13 Feb 15:38 against 15:41. The lines are only minutes apart, so this does not undermine the cause.",
-        "There are no heap errors or incidents on this candidate's list between 4 Mar and 23 Mar, and the report does not explain why an unbounded cache would stay quiet for that long.",
-        "No fix or rollback for v4.2.1 appears in the change records I listed, so treat the defect as still live. The absence of failures after 3 Apr may only reflect where the data ends (the latest portal log line I saw is 4 Apr).",
-        "The sibling check and wider incident search were not run by the report author, and I did not run them either, so the count of 34 incidents may be incomplete."
-      ],
-      "best_alternative": null,
-      "summary": "The conclusion survived my checks. CHG0000016 (9 Feb 19:00) added an unbounded, no-TTL cache with the heap left at 2g. OutOfMemoryError, GC overhead and load balancer removal first appear on 10 Feb and recur on 12 days, matching the incident days, and I found no change that explains them better. The link from the cache to the heap exhaustion is still inferred from the release notes, so confirm it with a heap dump as part of the fix."
-    },
-    "rca_sha": "76dda613c338750258a62746c34fed3bc49932939dde91fcf0ed31d2f15e6dd2"
-  },
-  "C6": {
-    "review": {
-      "candidate_id": "C6",
-      "verdict": "revise",
-      "timing_ok": true,
-      "mechanism_ok": true,
-      "log_signature_ok": true,
-      "confidence_ok": false,
-      "issues": [
-        "The key link is assumed. No log line or change record shows that logrotate-managed logs are stored on /srv/shares. Logrotate usually handles system and application logs that may sit on another filesystem. The support for the link is resolution notes saying that clearing or purging logs freed space (four incidents checked by me).",
-        "Mondays only is unexplained. Disabled rotation gives steady growth and would not by itself fail only at 07:00-09:00 on Mondays. A weekend writer (export, sync, backup) could be the main driver or a co-cause. I found no log or change that identifies one.",
-        "The report's evidence against the weekend-job alternative is weak. Sparse 'scheduled backup completed' lines do not rule out an unlogged job, and purging logs frees space whatever filled it.",
-        "The timer-disabled line first appears on 19 Jan and only on incident days. There is no earlier status line, so the logs do not independently show the timer was enabled before the change. That rests on the change record.",
-        "Before closing: confirm where the purged logs are stored, measure /srv/shares growth from Friday to Monday by directory, and after re-enabling the timer keep the problem open through at least two or three Mondays."
-      ],
-      "best_alternative": null,
-      "summary": "CHG0000003 is probably the cause. It disabled logrotate.timer on 17-18 Jan, the first incident followed on 19 Jan, the timer-disabled, 97% usage and write-failure lines appear on all 11 incident Mondays, and I found no better change. \"High\" confidence overstates it, because nothing shows that the files logrotate manages are what fill /srv/shares, and a disabled rotation does not explain the Monday-only failures. Treat it as medium confidence and do not assume that re-enabling the timer will stop the incidents."
-    },
-    "rca_sha": "55f35196328d5f725587c6c36137436be93763c1607c28079b73f8ecbe42b0e8"
+    "rca_sha": "dbbfcd9bae0f266da8b089164056a5a201f64a2b7dae7a14161bcca141301d0b"
   },
   "C5": {
     "review": {
@@ -112,18 +69,91 @@
       "log_signature_ok": true,
       "confidence_ok": true,
       "issues": [
-        "The stop after 3 April is not evidence of recovery. A log search from 4 April across all CIs returned only 8 lines, all dated 4 April, so the log data appears to end there. No reverting change is recorded, so -65 dBm may still be configured.",
-        "The report says no wifi-ctrl-01 change is recorded between 11 February and 15 May. The change list shows none at all after 9 February, and a search of 10-20 May returned nothing. The '15 May' reference is unsupported.",
-        "Band steering (CHG0000018) was applied in the same window and its record says only 'Standard maintenance, per runbook'. CP-2231 (CHG0000014) was not available. Neither was excluded by a direct test, although the logged disconnect reason points to the RSSI threshold.",
-        "The incident list may be incomplete. The sibling lookup and the incident search were also denied to me by the permission mode, so I could not check for matching incidents before 11 February or outside the list.",
-        "Each day with incidents has only one deauth line, so the logs confirm the mechanism but do not show how many clients were affected.",
-        "Minor: the first matching log event is the roam failure at 11:09 on 11 February, not 11:14 as the report states. It still follows the change.",
-        "The fifth 'why' (no coverage check or post-change monitoring) is inference, as the report itself says."
+        "How pool exhaustion leads to ORDERS lock wait timeouts is inferred from timing only, since requests waiting for a connection do not by themselves hold row locks. The report says so in the selected root cause, but the five whys reads as established fact. Ask the DBAs to capture blocking sessions if it recurs.",
+        "The application pool size of 150 rests on the change record alone. No log confirms it, the generic 'connection pool size 20/50' INFO lines do not match it, and nothing measures whether demand exceeded 100 at midday. Check the live settings before applying the fix.",
+        "Incidents and pool errors stop after 3 Apr, and no change to erp-app-01 or its dependencies is recorded after 1 Mar. The quiet period does not show the fault is fixed.",
+        "Restoring max_connections to 200 depends on the licence tier, which was the stated reason for lowering it to 100."
       ],
       "best_alternative": null,
-      "summary": "CHG0000017 (9 Feb, minimum RSSI -75 to -65 dBm) holds up as the cause. The logged forced deauth at -67 dBm falls between the old and new thresholds, and the 23 deauth lines from 11 Feb to 3 Apr fall on 23 days, matching the incident day count and date range. I found no log line or change that explains it better. Before restoring the threshold, confirm what is configured now, and treat the problem as possibly still active."
+      "summary": "CHG0000027 holds up as the root cause. It ran on 1 Mar, the first \"100/100 connections\" warning came at 10:37 on 2 Mar and the first incident at 10:50, and that warning and the ORDERS lock wait timeout each appear 13 times, matching the 13 incident days, with neither seen earlier in the logs. I found no better explanation among the changes to erp-app-01 and its dependencies; CHG0000026 touched only the reporting pool."
     },
-    "rca_sha": "9d180df785a818914102dd870c00e7736b4868e87739b1dc30291a1c1b5ae7dd"
+    "rca_sha": "e1374362cf518f4488ce633e8afec905b3bd98ac6f7978064ba23c7cb65ef491"
+  },
+  "C12": {
+    "review": {
+      "candidate_id": "C12",
+      "verdict": "approve",
+      "timing_ok": true,
+      "mechanism_ok": true,
+      "log_signature_ok": true,
+      "confidence_ok": true,
+      "issues": [
+        "No log or trace names the session holding the GL_BALANCES lock. That GL_CONSOLIDATION holds it rests on timing (2 to 4 minutes after job start on all three days) and on resolution notes saying reports worked after the batch job finished. Confirm with a lock trace.",
+        "The logged lock wait is 48s but the report timeout is 300s, so the logged wait alone does not account for the whole timeout. The job may also be slowing the report through general resource contention, as it has no resource limits. Moving the job or limiting it addresses both, but a fix aimed only at locking might not be enough.",
+        "The evidence is three month-end evenings. I saw no job or report log lines after 31 Mar and no later ERP change reverting the schedule, so check whether the job still runs at 17:00 and whether failures recurred before acting on the 31 Dec month end."
+      ],
+      "best_alternative": null,
+      "summary": "CHG0000007 (25 Jan) moved GL_CONSOLIDATION to 17:00 on the last business day, before the first incident on 30 Jan, which was the next month end. On 30 Jan, 27 Feb and 31 Mar the logs show job start, then a GL_BALANCES lock wait, then a GL_PERIOD_CLOSE timeout, all ahead of that evening's incident times, and I found no change that explains this better. The conclusion can be signed off, noting that the job being the lock holder is inferred from timing."
+    },
+    "rca_sha": "e29256f098abf82ebe41eacc91bd7b6395cfd121aafa8c02d69f03284e7adba8"
+  },
+  "C4": {
+    "review": {
+      "candidate_id": "C4",
+      "verdict": "revise",
+      "timing_ok": true,
+      "mechanism_ok": true,
+      "log_signature_ok": true,
+      "confidence_ok": false,
+      "issues": [
+        "Monday-only pattern is unexplained. All 36 incidents fall on Mondays, but missing rotation would build up every day and could fill the volume on any day. A second factor, such as a weekend process or weekly log burst, may be involved. The report lists this only as an open question, while still rating the cause high and sufficient.",
+        "Speed of onset is unexplained. The patch window ended 18 Jan 00:00 and the 97% warning came 19 Jan 08:23, about 32 hours later. One or two missed rotations would not normally fill a share unless it was already nearly full or log growth is very high. No usage data from before the change was found.",
+        "Nothing shows that the files filling /srv/shares are managed by logrotate. Resolution notes say application or old log files were cleared, but do not give their paths. Before closing, confirm that the logrotate rules cover those files.",
+        "The 'logrotate.timer: inactive (disabled)' line appears only alongside the 11 failures. It confirms the timer was off on those days, but there is no earlier baseline in the logs. The evidence that the change disabled it rests on the change record.",
+        "The permanent fix should include monitoring /srv/shares usage from Friday to Monday after the timer is re-enabled, and keep the problem open through several Mondays."
+      ],
+      "best_alternative": "No better cause was found. CHG0000003 is the only change on fs-share-01, and no log line names an upstream system. The likeliest refinement is that the disabled rotation combines with an unidentified weekly or weekend source of data growth. The backup log lines also appear before the patch and at irregular times, so they do not show that.",
+      "summary": "CHG0000003 is very probably a cause: its record says it disabled logrotate.timer, it ran 17 Jan before the first incident on 19 Jan, and the disk-full and timer-disabled log lines appear on all 11 failure days. However, a disabled timer does not by itself explain failures only on Mondays, or a volume reaching 97% about 32 hours after patching. Approve re-enabling the timer, but do not assume it will end the recurrence; I would rate confidence medium until /srv/shares growth is checked."
+    },
+    "rca_sha": "8da0497d390cecfcc4e2e3438d766710a113ff8483192b8dd5fc2e69d955533f"
+  },
+  "C6": {
+    "review": {
+      "candidate_id": "C6",
+      "verdict": "approve",
+      "timing_ok": true,
+      "mechanism_ok": true,
+      "log_signature_ok": true,
+      "confidence_ok": true,
+      "issues": [
+        "CHG0000014 (8 Feb, moderate risk) is not excluded: its record only says 'See attached change plan CP-2231'. Review that plan to confirm it did not touch roaming or RF settings.",
+        "CHG0000018 (band steering, same evening) has no technical detail, so a contributing effect cannot be ruled out. Restoring -75 dBm and then checking whether drops and log lines stop is the real test of the cause.",
+        "The last incident and deauth line are on 27 March, and no revert or later change is recorded. wifi-ctrl-01 logs checked run only to 30 March, so this does not show the problem has ended. Check the current minimum RSSI setting before raising the fix.",
+        "Find out why the minimum was raised to -65 dBm before reverting, because the revert may undo an intended benefit.",
+        "The controller logs one deauth and one roam-failure line per active day, against 52 incidents. They are a consistent signature, not a count of dropped sessions."
+      ],
+      "best_alternative": null,
+      "summary": "The conclusion survived my checks. CHG0000017 (9 Feb, -75 to -65 dBm) precedes the first deauth line (10 Feb 12:19) and first incident (12:53), and the logged -67 dBm disconnects would have been allowed under the old setting. The deauth and roam-failure signatures appear only after onset, on 18 days each, and I found no better explanation; CHG0000014 and CHG0000018 remain unexamined for lack of detail."
+    },
+    "rca_sha": "05537c33fa558cafb6f8169b32cc725d8bb93cdc3686785767130c43affcde76"
+  },
+  "C7": {
+    "review": {
+      "candidate_id": "C7",
+      "verdict": "approve",
+      "timing_ok": true,
+      "mechanism_ok": true,
+      "log_signature_ok": true,
+      "confidence_ok": true,
+      "issues": [
+        "That SessionProfileCache is what fills the heap is inferred from the release note and the logs, not proven. No heap dump has been examined; the report says so. Confirm it with a dump when the fix is made.",
+        "The 9-day delay before the first failure and the afternoon pattern are explained only by assumed cumulative cache growth. No heap-usage history supports this.",
+        "The fifth 'why' (release review and testing did not check memory limits) is speculation, marked 'to be confirmed', and should not be signed off as an established finding."
+      ],
+      "best_alternative": null,
+      "summary": "The conclusion that CHG0000016 is the cause survived my checks. It was deployed on 9 Feb, before the first incident on 18 Feb, and its record describes an unbounded cache with no TTL on a 2g heap. The GC overhead, OutOfMemoryError and load-balancer removal sequence appears on 9 separate days, starting 18 Feb; I found no such lines earlier and no listed change that explains them better."
+    },
+    "rca_sha": "8a28d8ede668d23bda058ed124b4d605943a7508965532d0b50e0960899922f2"
   },
   "C8": {
     "review": {
@@ -134,35 +164,15 @@
       "log_signature_ok": true,
       "confidence_ok": true,
       "issues": [
-        "The report does not mention CHG0000030 (CRM quarterly release, crm-app-01, 31 Mar 21:00, 'Feature release, no schema changes'). It cannot be the cause, because failures began on 9 Mar. It is still a CRM-side change inside the incident window, so check it when sizing the new limit. Failures were logged on 3 Apr, after the release.",
-        "Neither I nor the report could check for sibling or earlier export incidents: find_siblings and search_incidents were denied in this session. The absence of export failures before 9 Mar rests on the logs (no abort or 429 lines earlier) and the candidate text.",
-        "No request-rate data was seen. That CRM export traffic exceeds the limit rests on the gateway warnings. What RB-114 (CHG0000028, 5 Mar) changed is unknown, and it could have raised CRM's request volume. Confirm this before sizing the limit.",
-        "A per-minute limit does not by itself explain why re-running 'after an hour' works. That probably reflects peak load subsiding (inference). The sampled incidents INC0000999 and INC0001321 carry the same resolution note."
+        "CHG0000028 (CRM maintenance, 5 Mar; record says only 'Per runbook RB-114.') is not ruled out as a contributing factor. It could have raised CRM's request volume or changed its retry behaviour, so that the new limit began to bite. Application Support should check RB-114 before sizing the fix.",
+        "That export traffic exceeds 100 req/min because of peak load is inferred. No request-rate data was seen, and the limit that applied to crm-app-01 before CHG0000029 is unknown.",
+        "The logs show one gateway 429 warning and one export abort on each of the 10 days, while there are 31 incidents. The log lines confirm the failure on each day, not each user's failed export.",
+        "No fix appears in the change list, so treat the problem as still open."
       ],
       "best_alternative": null,
-      "summary": "The conclusion survives my checks. CHG0000029 (planned 6 Mar) set a 100 req/min per-client limit on api-gw-01, and the first incident was 9 Mar 14:38. The gateway limit warning, the CRM 429 and the CRM export abort each occur 13 times, start on 9 Mar and end on 3 Apr, and I saw no such lines earlier. No other change I reviewed explains the gateway throttling better."
+      "summary": "The conclusion held up against my checks. CHG0000029 (6 Mar 18:00) applied a 100 req/min per-client limit. From 10 Mar, the gateway logs rejections of crm-app-01 at that limit, followed within minutes by CRM export aborts, on 10 days; none of these signatures appear before the change. I found no other change that explains the 429s better, though the undocumented CRM maintenance of 5 Mar should be checked as a possible contributor."
     },
-    "rca_sha": "edfa08851329156d4d19fd87233b7d5a56fc06fa65ce43de37351214ab06b4ca"
-  },
-  "C7": {
-    "review": {
-      "candidate_id": "C7",
-      "verdict": "revise",
-      "timing_ok": true,
-      "mechanism_ok": true,
-      "log_signature_ok": true,
-      "confidence_ok": true,
-      "issues": [
-        "Factual error: the report says lock waits preceded exhaustion 'on one day'. The erp-db-01 logs show the lock wait first on 8 days (3, 16, 19, 30, 31 Mar and 1, 2, 3 Apr, by 1 to 6 minutes), exhaustion first only on 4 Mar, and the same minute on 9 Mar. The H2 test text quotes only three days and so suggests the order is mixed.",
-        "H2 (lock contention holding connections) is therefore stronger than 'low' suggests. It may be a co-cause, with the lower limit turning lock stalls into pool exhaustion. No ORDERS lock wait is logged before 3 Mar in the WARN+ patterns, and no change record I read explains locking. Database lock and session traces should be a required action, not only a follow-up 'if timeouts continue'.",
-        "CHG0000026 is dismissed too quickly. It raised the reporting pool from 20 to 40 on 28 Feb, and those connections may count against the same 100-connection database limit, although no log shows reporting load at the failure times. Any pool cap in the permanent fix must cover the reporting pool and other clients, not only order entry.",
-        "Scope is unconfirmed: find_siblings and search_incidents were also denied to this review, so related incidents outside the 32 listed may exist.",
-        "erp-db-01 logs an INFO line 'connection pool size 20/50' both before and after the change. It does not match the 100 or 200 limits. It is probably a different pool, but the DBA should confirm the live max_connections value."
-      ],
-      "best_alternative": "CHG0000027 combined with ORDERS lock contention: blocked order saves hold connections, and the reduced limit of 100 is then exhausted. The evidence does not settle which starts first in practice, though lock waits are usually logged first.",
-      "summary": "CHG0000027 is very probably the trigger: it cut max_connections to 100 on 1 Mar, the 100/100 exhaustion warning first appears on 3 Mar and recurs on 10 days, and I found no better change. However, the report badly understates the lock-wait evidence: the ORDERS lock wait timeout is logged before pool exhaustion on 8 of the 10 days, not one. Do not assume that restoring the limit alone will fix the fault until the locking has been investigated."
-    },
-    "rca_sha": "a5f2b312b12d59f913dd77d42a71718aae96ca77668131f102dad183d21294fe"
+    "rca_sha": "55c364b46e80e8b455eb2cb527b5f8cd1618c40c3eb88f4531f2748f70d22bce"
   },
   "C10": {
     "review": {
@@ -173,37 +183,15 @@
       "log_signature_ok": true,
       "confidence_ok": true,
       "issues": [
-        "CHG0000021 is still a live suspect. 24 Feb was the first Tuesday after it was implemented on Thursday 19 Feb, and the incident list begins that day. The driver 7.4 release notes and a check for earlier print incidents should come before it is set aside.",
-        "Whether print-srv-01 had similar incidents before 24 Feb or on other weekdays is unverified. My incident search was also denied by permissions, and this matters most for judging CHG0000021.",
-        "The logs cannot show what happens at onset: my searches of print-srv-01 for 10 Mar 07:00-13:00 and for 17 Mar from 06:00 returned no lines. Job-level or PrintService logging is needed.",
-        "The report does not mention CHG0000004 (17 Jan, queues added for 3 floor 5 printers), the only other change listed for print-srv-01. It is an unlikely cause: it came more than five weeks before onset, and the incidents I read that name a floor say floor 2.",
-        "I found no better alternative. CHG0000007 (ERP GL_CONSOLIDATION moved to 17:00 on the last business day) does not fit a weekly Tuesday-morning pattern, and the CMDB query returned no dependency changes for print-srv-01."
+        "Removing 10.20.0.5 is not a proven fix. A healthy primary (10.20.0.2) should normally answer when a secondary is down, so the real fault may be in the DNS relay, the primary or the network path. Treat the removal as a test and keep the problem open until at least two Thursdays pass cleanly.",
+        "Nothing explains why the failure happens only on Thursdays. There was no failure between the change (Tue 24 Feb 20:00) and Thu 26 Feb 15:25, and the logs I checked show no resolver-side or firewall evidence.",
+        "The workaround wording 'if that fails, flush the client DNS cache' is not quite what INC0001036 shows. It records a flush and reconnect that worked, not a fallback after a failed reconnect.",
+        "The 'transient DNS lookup failure, retry succeeded' lines on vpn-gw-01 began before the change (13 Feb) and are background noise. They are not part of the signature."
       ],
       "best_alternative": null,
-      "summary": "\"Undetermined, low confidence, insufficient evidence\" holds up, and I could not find a cause either. CHG0000021 (19 Feb) precedes the first incident (24 Feb), but its record explains no Tuesday-only fault, and the HP-UPD retry error was already occurring from 5 Jan at a similar rate. Approving means accepting that the cause is still open, not that the change has been cleared."
+      "summary": "The conclusion survives my checks, as a probable cause at medium confidence and not a proven one. CHG0000024 (24 Feb) added 10.20.0.5, and warnings that this resolver is unreachable, with corp.internal timeouts, appear on 6 days from 26 Feb to 2 Apr, matching the 6 incident Thursdays. I found no change that explains the evidence better, but neither the Thursday-only pattern nor the failure of the primary to answer is explained."
     },
-    "rca_sha": "170ab0514b86020411f5b560edb082277ba7b2b45c838e9587c3aee0a10ddaef"
-  },
-  "C4": {
-    "review": {
-      "candidate_id": "C4",
-      "verdict": "revise",
-      "timing_ok": true,
-      "mechanism_ok": true,
-      "log_signature_ok": true,
-      "confidence_ok": true,
-      "issues": [
-        "Mechanism gap: an unreachable secondary resolver would not normally break name resolution while primary 10.20.0.2 answers. The 'dns-relay: 312 queries timed out for zone corp.internal' line names no resolver, so its link to 10.20.0.5 rests on timing alone. The selected_root_cause sentence states this link more firmly than the evidence allows.",
-        "Log order, not mentioned in the report: on 26 Mar the timeouts (15:10) come before the 'secondary resolver unreachable' warning (15:15), and likewise on 2 Apr (14:49 vs 14:54). On other days they are simultaneous or the warning comes first. This may be only logging delay, but it is also consistent with one Thursday fault that affects both the internal zone or primary resolver and 10.20.0.5.",
-        "The trigger for the Thursday-only pattern is unknown. I found no listed change or log line that explains it. CHG0000023 changes only the DNS scavenging interval (7d to 14d, no record changes), and CHG0000007 moves an ERP job to month end. Neither fits.",
-        "Fix risk: before closing the problem, check whether primary 10.20.0.2 and the corp.internal zone were healthy during the failure windows. If they were not, removing the secondary will not help. Verify over at least two Thursdays, as the report proposes.",
-        "The incident list may be incomplete. find_siblings and incident search were also denied to me, so I could not check for related incidents, including any before 24 Feb that would undermine the timing.",
-        "I sampled 3 of the 16 incidents (INC0000628, INC0000902, INC0001304). All three describe the same symptom: VPN connected, internal names not found."
-      ],
-      "best_alternative": "Not established: an unrecorded Thursday-afternoon fault affecting internal DNS more broadly (primary resolver, zone or network path), with the unreachable 10.20.0.5 being a second sign of it rather than the cause. No listed change accounts for this better than CHG0000024.",
-      "summary": "CHG0000024 is the most plausible lead: it added 10.20.0.5 two days before first_seen (26 Feb 14:13), and both DNS log signatures appear only on the six incident Thursdays. It is not proven that this resolver causes the failures, because primary 10.20.0.2 stayed configured and nothing shows why it did not answer. Approve it only as a probable contributing cause, and do not assume that removing 10.20.0.5 will stop the incidents."
-    },
-    "rca_sha": "6687a0f9c7c278348ee3bedab9e1d8fe64db3e894af1f23242acd6ad23787486"
+    "rca_sha": "ff6aec9ee7bb8f421d4877e28075d65c6319bb0ed37c04da2cb8a57becfb6c0f"
   },
   "C11": {
     "review": {
@@ -214,38 +202,34 @@
       "log_signature_ok": true,
       "confidence_ok": true,
       "issues": [
-        "The incident list is unverified for completeness. find_siblings and search_incidents were denied to me too (permission mode), so there may be missing or later incidents, and I could not tell whether the problem continued after 1 April.",
-        "Timing checks out: first incident 18 Feb 11:55 UTC, 18 incidents on 7 Wednesdays. CHG0000020 (13 Feb) states no integration, connector or sync changes. CHG0000028 (5 Mar, details only 'Per runbook RB-114') and CHG0000030 (31 Mar) came after onset, so they did not start it.",
-        "A log search for 'sync' and for 'calendar' across all CIs returned nothing. The logs therefore cannot confirm or rule out any sync-side cause, which is consistent with a logging or monitoring gap.",
-        "The report does not discuss mail-gw-01, which logs outbound queue backlog and delivery delays over 15 minutes from 11 Feb to 1 April, including some incident Wednesdays. It is not a good explanation: the lines I saw are early-to-mid afternoon (about 14:00-15:00, after the morning reports), occur on 17 days, and concern outbound mail rather than calendar sync. Application Support could still include the mail platform when tracing the sync path.",
-        "idp-01 is weak as a cause, as the report says. Its latency warnings start 23 Feb, occur on many non-Wednesdays and are absent on 18 Feb, 18 Mar, 25 Mar and 1 April.",
-        "The manual resync workaround matches the resolution notes of the further records I read (INC0000726, INC0000992, INC0001125; INC0001266 says a forced resync). The proactive Wednesday resync is untested."
+        "The report does not mention that crm-app-01 logs 429 errors from api-gw-01 and 'export job aborted' (10 days, 10 Mar to 3 Apr, about 14:00-17:00 UTC), with api-gw-01 rate-limiting crm-app-01. api-gw-01 is not among the CRM dependencies returned by the dependency search. This does not explain C11: it starts after 18 Feb, happens in the afternoon and concerns exports. It should be raised as a separate issue, possibly linked to CHG0000029 on 6 Mar (timing only; I did not open that record).",
+        "CHG0000020 (13 Feb) is rejected on its record ('no changes to integrations, connectors or sync jobs'). 18 Feb is the first Wednesday after it, so the timing does fit. Ask the vendor or Application Support to confirm the patch contents before ruling it out for good.",
+        "CHG0000028 (5 Mar, 'Per runbook RB-114', no detail) and CHG0000030 (31 Mar quarterly release) are not discussed. Both come after onset, so neither can have started the problem, and incidents still occurred on 1 Apr after CHG0000030.",
+        "Do not read the last incident on 1 Apr as the problem having stopped. The log data I saw ends around 4 Apr, so there is no evidence of a later Wednesday either way. Treat the problem as possibly ongoing.",
+        "The four further incidents I read (INC0000492, 0617, 0884, 1297) record the same forced or manual resync workaround and no new clue."
       ],
       "best_alternative": null,
-      "summary": "The \"undetermined, low confidence, insufficient evidence\" conclusion holds: I found no change or log signature that explains a Wednesday-morning calendar sync failure starting 18 Feb. Approving this accepts that the cause is still unknown and the investigation steps are still needed; it does not confirm any cause, and nobody has checked whether the incident list is complete."
+      "summary": "\"Undetermined, low confidence, insufficient evidence\" holds up: I found no change or log signature that explains a Wednesday-morning calendar sync failure starting 18 Feb. Log searches for \"sync\" and \"calendar\" return nothing, and no change record I opened describes a weekly job or a sync change. Signing this off accepts that the cause is still unknown and that sync logging is the next step, not that anything has been fixed."
     },
-    "rca_sha": "0b5ab8ccd863a2e6bb842cf282a8340164218760d3af070d72cd0aa3a68e8061"
+    "rca_sha": "41c9387102a3fecc189b7d23039f6e7908a3bb69eb0aba24bff0063c8d9c43c8"
   },
-  "C12": {
+  "C9": {
     "review": {
-      "candidate_id": "C12",
-      "verdict": "revise",
+      "candidate_id": "C9",
+      "verdict": "approve",
       "timing_ok": true,
       "mechanism_ok": true,
-      "log_signature_ok": false,
-      "confidence_ok": false,
+      "log_signature_ok": true,
+      "confidence_ok": true,
       "issues": [
-        "The job-start line comes after the first error on all three days, not just 'sometimes'. 30 Jan: lock wait 17:31, start 17:33. 27 Feb: timeout 17:58 and lock wait 18:02, start 18:04. 31 Mar: lock wait and timeout 18:05, start 18:06.",
-        "A 300s timeout means the failing report began about 5 minutes before the error. That puts it at about 17:30 on 30 Jan (3 minutes before the job start), 17:53 on 27 Feb (11 minutes before) and 18:00 on 31 Mar (6 minutes before). If the logged start times are accurate, the job cannot have blocked at least the earliest failures. The cause holds only if the job really started earlier than it was logged, which nothing shows.",
-        "'Evidence sufficiency: sufficient' is too strong. The GL_BALANCES lock wait and the report timeout match, but no log names the blocking session and the line order does not support the job as blocker. There is also no pre-change baseline: no month end before 25 Jan is in the data seen.",
-        "Before changing the schedule, get the scheduler's actual start and end times and database blocking data at a month end.",
-        "The workaround 'run close reports before 17:00 UTC' is untested. 'Re-run after the batch job finished' rests on the service desk's resolution notes.",
-        "The incident set may be incomplete: find_siblings and search_incidents were also denied in this review, so counts and impact are unverified beyond the 8 listed incidents.",
-        "Checked and consistent: the metrics show 8 incidents on 3 days, first seen 30 Jan 17:51. CHG0000026 came after onset and touches only the reporting pool. The erp-db-01 ORDERS and pool exhaustion errors start on 3 Mar, after onset."
+        "CHG0000021 (19 Feb) is still a live suspect. The first incident Tuesday, 24 Feb, was the first Tuesday after it, and it changed both the driver pack and the spooler retry limit. Nothing shows it causes a Tuesday-only freeze, so treat it as unproven, not cleared.",
+        "The report does not mention the idp-01 'directory lookup latency' and 'token cache bypass' warnings, which begin on 23 Feb and appear near some incident times (24 Feb 10:32, 31 Mar 09:40). They also occur on other weekdays (for example 25 Feb, 11 Mar and 1 Apr), and print-srv-01 has no recorded dependency on idp-01, so they do not explain this pattern.",
+        "The logs I saw run only to about 3 April, before the next Tuesday (7 April). The lack of incidents after 31 March should not be read as the problem having stopped.",
+        "No permanent fix is available. The approver is signing off a workaround (clear the queue, restart the spooler) and a plan to capture data on a Tuesday."
       ],
       "best_alternative": null,
-      "summary": "CHG0000007 is still the best explanation: it moved GL_CONSOLIDATION into the month-end window five days before the first incident, and I found no better change. But on all three days, the first error is logged before the job's \"started\" line, and the report understates this. Treat it as a probable, unconfirmed cause at medium confidence, and check the job's real start times before signing it off as established."
+      "summary": "The \"undetermined, low confidence, insufficient evidence\" conclusion holds, and I found no cause either. All 22 incidents fall on six consecutive Tuesdays, but print-srv-01 logs show no matching signature. The HP-UPD job 4411 error dates from 7 January, before both onset and CHG0000021, and is absent on 10, 17 and 31 March."
     },
-    "rca_sha": "ed5ede2d6b133819b14acb442c74e627988c562100f763fe5a859a46ac6493f9"
+    "rca_sha": "be8362eb59bb71a7bad9b37b699bfeb6689060610dd41e665481d6b61267d6ad"
   }
 }

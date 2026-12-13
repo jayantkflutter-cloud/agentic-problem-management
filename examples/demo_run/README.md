@@ -1,9 +1,7 @@
 # Saved run for trying the approval gate offline
 
-Recorded from a real run of the agents on the `hard4` profile, seed 41. No Claude access is needed.
-
-It was recorded **before** two changes, so do not read it as a current result: the data still leaked which tickets
-were planted, and priorities came from ticket volume only (month-end close shows as P4).
+Recorded from a real run of the agents (claude-sonnet-5-5) on the `hard4` profile, seed 41, with the fixed data.
+No Claude access is needed. Scores for this run are in [docs/RESULTS.md](../../docs/RESULTS.md).
 
 Work on a copy, so the saved run stays clean:
 

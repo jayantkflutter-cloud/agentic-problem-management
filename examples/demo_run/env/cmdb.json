@@ -7,21 +7,27 @@
     "depends_on": [
       "idp-01",
       "fw-edge-01"
-    ]
+    ],
+    "criticality": "core",
+    "deadline_driven": false
   },
   {
     "ci": "fw-edge-01",
     "type": "network",
     "service": "Network Security",
     "owner": "Security Operations",
-    "depends_on": []
+    "depends_on": [],
+    "criticality": "standard",
+    "deadline_driven": false
   },
   {
     "ci": "idp-01",
     "type": "identity",
     "service": "Identity",
     "owner": "Identity and Access",
-    "depends_on": []
+    "depends_on": [],
+    "criticality": "core",
+    "deadline_driven": false
   },
   {
     "ci": "hr-portal-app-01",
@@ -31,21 +37,27 @@
     "depends_on": [
       "hr-portal-db-01",
       "idp-01"
-    ]
+    ],
+    "criticality": "standard",
+    "deadline_driven": false
   },
   {
     "ci": "hr-portal-db-01",
     "type": "database",
     "service": "HR Portal",
     "owner": "Database Administration",
-    "depends_on": []
+    "depends_on": [],
+    "criticality": "standard",
+    "deadline_driven": false
   },
   {
     "ci": "fs-share-01",
     "type": "storage",
     "service": "File Services",
     "owner": "Infrastructure Operations",
-    "depends_on": []
+    "depends_on": [],
+    "criticality": "standard",
+    "deadline_driven": false
   },
   {
     "ci": "mail-gw-01",
@@ -54,7 +66,9 @@
     "owner": "Messaging",
     "depends_on": [
       "idp-01"
-    ]
+    ],
+    "criticality": "core",
+    "deadline_driven": false
   },
   {
     "ci": "erp-app-01",
@@ -64,14 +78,18 @@
     "depends_on": [
       "erp-db-01",
       "idp-01"
-    ]
+    ],
+    "criticality": "core",
+    "deadline_driven": true
   },
   {
     "ci": "erp-db-01",
     "type": "database",
     "service": "ERP",
     "owner": "Database Administration",
-    "depends_on": []
+    "depends_on": [],
+    "criticality": "core",
+    "deadline_driven": true
   },
   {
     "ci": "crm-app-01",
@@ -80,34 +98,44 @@
     "owner": "Application Support",
     "depends_on": [
       "idp-01"
-    ]
+    ],
+    "criticality": "core",
+    "deadline_driven": false
   },
   {
     "ci": "print-srv-01",
     "type": "server",
     "service": "Printing",
     "owner": "Service Desk",
-    "depends_on": []
+    "depends_on": [],
+    "criticality": "standard",
+    "deadline_driven": false
   },
   {
     "ci": "wifi-ctrl-01",
     "type": "network",
     "service": "Wireless",
     "owner": "Network Operations",
-    "depends_on": []
+    "depends_on": [],
+    "criticality": "standard",
+    "deadline_driven": false
   },
   {
     "ci": "laptop-fleet",
     "type": "endpoint",
     "service": "End User Computing",
     "owner": "End User Computing",
-    "depends_on": []
+    "depends_on": [],
+    "criticality": "standard",
+    "deadline_driven": false
   },
   {
     "ci": "api-gw-01",
     "type": "network",
     "service": "API Management",
     "owner": "Integration Team",
-    "depends_on": []
+    "depends_on": [],
+    "criticality": "core",
+    "deadline_driven": false
   }
 ]

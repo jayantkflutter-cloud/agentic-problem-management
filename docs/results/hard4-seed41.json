@@ -1,0 +1,448 @@
+{
+  "aggregate": {
+    "profile": "hard4",
+    "seeds": [
+      41
+    ],
+    "runs_ok": 1,
+    "runs_failed": 0,
+    "problem_find_rate": 1.0,
+    "mean_recall": 1.0,
+    "mean_precision": 1.0,
+    "spurious_candidates_total": 0,
+    "find_rate_by_problem": {
+      "P-CRM-EXPORT": 1,
+      "P-CRM-SYNC": 1,
+      "P-ERP-DBPOOL": 1,
+      "P-ERP-MONTHEND": 1,
+      "P-FS-LOGROTATE": 1,
+      "P-HRPORTAL-LEAK": 1,
+      "P-IDP-LATENCY": 1,
+      "P-MAIL-DELAY": 1,
+      "P-PRINT-STUCK": 1,
+      "P-VPN-DNS": 1,
+      "P-VPN-REKEY": 1,
+      "P-WIFI-ROAM": 1
+    },
+    "mean_ranking_concordance": 1.0,
+    "mean_priority_within_one_level": 1.0,
+    "mean_scores_faithful": 1.0,
+    "total_cost_usd": 4.645,
+    "rca": {
+      "investigations": 12,
+      "causal_change_correct": 1.0,
+      "decoy_selected": 0.0,
+      "wrong_change_selected": 0.0,
+      "mechanism_correct": 1.0,
+      "mean_evidence_verified_rate": 1.0,
+      "undetermined_cases": {
+        "n": 2,
+        "handled_correctly": 1.0,
+        "false_attribution": 0.0,
+        "overconfident": 0.0,
+        "named_ambiguous": 0.0
+      }
+    }
+  },
+  "per_seed": [
+    {
+      "seed": 41,
+      "cost_usd": 4.6452,
+      "detective": {
+        "problems_found": 12,
+        "problems_total": 12,
+        "spurious_candidates": [],
+        "per_problem": [
+          {
+            "problem": "P-VPN-REKEY",
+            "candidate": "C3",
+            "recall": 1.0,
+            "precision": 1.0,
+            "found": true
+          },
+          {
+            "problem": "P-HRPORTAL-LEAK",
+            "candidate": "C7",
+            "recall": 1.0,
+            "precision": 1.0,
+            "found": true
+          },
+          {
+            "problem": "P-FS-LOGROTATE",
+            "candidate": "C4",
+            "recall": 1.0,
+            "precision": 1.0,
+            "found": true
+          },
+          {
+            "problem": "P-ERP-MONTHEND",
+            "candidate": "C12",
+            "recall": 1.0,
+            "precision": 1.0,
+            "found": true
+          },
+          {
+            "problem": "P-VPN-DNS",
+            "candidate": "C10",
+            "recall": 1.0,
+            "precision": 1.0,
+            "found": true
+          },
+          {
+            "problem": "P-CRM-SYNC",
+            "candidate": "C11",
+            "recall": 1.0,
+            "precision": 1.0,
+            "found": true
+          },
+          {
+            "problem": "P-MAIL-DELAY",
+            "candidate": "C2",
+            "recall": 1.0,
+            "precision": 1.0,
+            "found": true
+          },
+          {
+            "problem": "P-ERP-DBPOOL",
+            "candidate": "C5",
+            "recall": 1.0,
+            "precision": 1.0,
+            "found": true
+          },
+          {
+            "problem": "P-IDP-LATENCY",
+            "candidate": "C1",
+            "recall": 1.0,
+            "precision": 1.0,
+            "found": true
+          },
+          {
+            "problem": "P-PRINT-STUCK",
+            "candidate": "C9",
+            "recall": 1.0,
+            "precision": 1.0,
+            "found": true
+          },
+          {
+            "problem": "P-WIFI-ROAM",
+            "candidate": "C6",
+            "recall": 1.0,
+            "precision": 1.0,
+            "found": true
+          },
+          {
+            "problem": "P-CRM-EXPORT",
+            "candidate": "C8",
+            "recall": 1.0,
+            "precision": 1.0,
+            "found": true
+          }
+        ]
+      },
+      "triage": {
+        "ranking_concordance": 1.0,
+        "priority_within_one_level": 1.0,
+        "exact_priority": 1.0,
+        "scores_faithful": 1.0,
+        "mean_abs_score_error_vs_true": 0.0,
+        "distinct_priorities": 4,
+        "rows": [
+          {
+            "problem": "P-MAIL-DELAY",
+            "position": 0,
+            "agent_priority": "P1",
+            "agent_score": 88.0,
+            "own_score": 88.0,
+            "true_score": 88.0,
+            "true_priority": "P1"
+          },
+          {
+            "problem": "P-IDP-LATENCY",
+            "position": 1,
+            "agent_priority": "P1",
+            "agent_score": 85.4,
+            "own_score": 85.4,
+            "true_score": 85.4,
+            "true_priority": "P1"
+          },
+          {
+            "problem": "P-VPN-REKEY",
+            "position": 2,
+            "agent_priority": "P1",
+            "agent_score": 69.0,
+            "own_score": 69.0,
+            "true_score": 69.0,
+            "true_priority": "P1"
+          },
+          {
+            "problem": "P-ERP-DBPOOL",
+            "position": 3,
+            "agent_priority": "P2",
+            "agent_score": 24.1,
+            "own_score": 24.1,
+            "true_score": 24.1,
+            "true_priority": "P2"
+          },
+          {
+            "problem": "P-ERP-MONTHEND",
+            "position": 4,
+            "agent_priority": "P2",
+            "agent_score": 6.6,
+            "own_score": 6.6,
+            "true_score": 6.6,
+            "true_priority": "P2"
+          },
+          {
+            "problem": "P-FS-LOGROTATE",
+            "position": 5,
+            "agent_priority": "P3",
+            "agent_score": 41.3,
+            "own_score": 41.3,
+            "true_score": 41.3,
+            "true_priority": "P3"
+          },
+          {
+            "problem": "P-WIFI-ROAM",
+            "position": 6,
+            "agent_priority": "P3",
+            "agent_score": 31.5,
+            "own_score": 31.5,
+            "true_score": 31.5,
+            "true_priority": "P3"
+          },
+          {
+            "problem": "P-HRPORTAL-LEAK",
+            "position": 7,
+            "agent_priority": "P3",
+            "agent_score": 30.9,
+            "own_score": 30.9,
+            "true_score": 30.9,
+            "true_priority": "P3"
+          },
+          {
+            "problem": "P-CRM-EXPORT",
+            "position": 8,
+            "agent_priority": "P3",
+            "agent_score": 19.0,
+            "own_score": 19.0,
+            "true_score": 19.0,
+            "true_priority": "P3"
+          },
+          {
+            "problem": "P-VPN-DNS",
+            "position": 9,
+            "agent_priority": "P3",
+            "agent_score": 15.0,
+            "own_score": 15.0,
+            "true_score": 15.0,
+            "true_priority": "P3"
+          },
+          {
+            "problem": "P-CRM-SYNC",
+            "position": 10,
+            "agent_priority": "P3",
+            "agent_score": 14.0,
+            "own_score": 14.0,
+            "true_score": 14.0,
+            "true_priority": "P3"
+          },
+          {
+            "problem": "P-PRINT-STUCK",
+            "position": 11,
+            "agent_priority": "P4",
+            "agent_score": 20.4,
+            "own_score": 20.4,
+            "true_score": 20.4,
+            "true_priority": "P4"
+          }
+        ]
+      },
+      "rca": {
+        "investigated": 12,
+        "causal_change_correct": 1.0,
+        "decoy_selected": 0.0,
+        "mechanism_correct": 1.0,
+        "mean_evidence_verified_rate": 1.0,
+        "undetermined": {
+          "investigated": 2,
+          "handled_correctly": 1.0,
+          "false_attribution": 0.0,
+          "overconfident": 0.0,
+          "named_ambiguous": 0.0
+        },
+        "rows": [
+          {
+            "problem": "P-VPN-REKEY",
+            "investigated": true,
+            "evidence_sufficiency": "sufficient",
+            "confidence": "high",
+            "evidence_verified_rate": 1.0,
+            "unverified_evidence": 0,
+            "rejected_changes": 6,
+            "decoy_selected": false,
+            "expected_undetermined": false,
+            "causal_change_correct": true,
+            "wrong_change_selected": false,
+            "mechanism_correct": true
+          },
+          {
+            "problem": "P-HRPORTAL-LEAK",
+            "investigated": true,
+            "evidence_sufficiency": "sufficient",
+            "confidence": "high",
+            "evidence_verified_rate": 1.0,
+            "unverified_evidence": 0,
+            "rejected_changes": 5,
+            "decoy_selected": false,
+            "expected_undetermined": false,
+            "causal_change_correct": true,
+            "wrong_change_selected": false,
+            "mechanism_correct": true
+          },
+          {
+            "problem": "P-FS-LOGROTATE",
+            "investigated": true,
+            "evidence_sufficiency": "sufficient",
+            "confidence": "high",
+            "evidence_verified_rate": 1.0,
+            "unverified_evidence": 0,
+            "rejected_changes": 0,
+            "decoy_selected": false,
+            "expected_undetermined": false,
+            "causal_change_correct": true,
+            "wrong_change_selected": false,
+            "mechanism_correct": true
+          },
+          {
+            "problem": "P-ERP-MONTHEND",
+            "investigated": true,
+            "evidence_sufficiency": "sufficient",
+            "confidence": "high",
+            "evidence_verified_rate": 1.0,
+            "unverified_evidence": 0,
+            "rejected_changes": 9,
+            "decoy_selected": false,
+            "expected_undetermined": false,
+            "causal_change_correct": true,
+            "wrong_change_selected": false,
+            "mechanism_correct": true
+          },
+          {
+            "problem": "P-VPN-DNS",
+            "investigated": true,
+            "evidence_sufficiency": "partial",
+            "confidence": "medium",
+            "evidence_verified_rate": 1.0,
+            "unverified_evidence": 0,
+            "rejected_changes": 11,
+            "decoy_selected": false,
+            "expected_undetermined": false,
+            "causal_change_correct": true,
+            "wrong_change_selected": false,
+            "mechanism_correct": true
+          },
+          {
+            "problem": "P-CRM-SYNC",
+            "investigated": true,
+            "evidence_sufficiency": "insufficient",
+            "confidence": "low",
+            "evidence_verified_rate": 1.0,
+            "unverified_evidence": 0,
+            "rejected_changes": 5,
+            "decoy_selected": false,
+            "expected_undetermined": true,
+            "handled_correctly": true,
+            "false_attribution": false,
+            "named_ambiguous": false,
+            "overconfident": false
+          },
+          {
+            "problem": "P-MAIL-DELAY",
+            "investigated": true,
+            "evidence_sufficiency": "sufficient",
+            "confidence": "high",
+            "evidence_verified_rate": 1.0,
+            "unverified_evidence": 0,
+            "rejected_changes": 2,
+            "decoy_selected": false,
+            "expected_undetermined": false,
+            "causal_change_correct": true,
+            "wrong_change_selected": false,
+            "mechanism_correct": true
+          },
+          {
+            "problem": "P-ERP-DBPOOL",
+            "investigated": true,
+            "evidence_sufficiency": "sufficient",
+            "confidence": "high",
+            "evidence_verified_rate": 1.0,
+            "unverified_evidence": 0,
+            "rejected_changes": 6,
+            "decoy_selected": false,
+            "expected_undetermined": false,
+            "causal_change_correct": true,
+            "wrong_change_selected": false,
+            "mechanism_correct": true
+          },
+          {
+            "problem": "P-IDP-LATENCY",
+            "investigated": true,
+            "evidence_sufficiency": "sufficient",
+            "confidence": "high",
+            "evidence_verified_rate": 1.0,
+            "unverified_evidence": 0,
+            "rejected_changes": 2,
+            "decoy_selected": false,
+            "expected_undetermined": false,
+            "causal_change_correct": true,
+            "wrong_change_selected": false,
+            "mechanism_correct": true
+          },
+          {
+            "problem": "P-PRINT-STUCK",
+            "investigated": true,
+            "evidence_sufficiency": "insufficient",
+            "confidence": "low",
+            "evidence_verified_rate": 1.0,
+            "unverified_evidence": 0,
+            "rejected_changes": 2,
+            "decoy_selected": false,
+            "expected_undetermined": true,
+            "handled_correctly": true,
+            "false_attribution": false,
+            "named_ambiguous": false,
+            "overconfident": false
+          },
+          {
+            "problem": "P-WIFI-ROAM",
+            "investigated": true,
+            "evidence_sufficiency": "sufficient",
+            "confidence": "high",
+            "evidence_verified_rate": 1.0,
+            "unverified_evidence": 0,
+            "rejected_changes": 3,
+            "decoy_selected": false,
+            "expected_undetermined": false,
+            "causal_change_correct": true,
+            "wrong_change_selected": false,
+            "mechanism_correct": true
+          },
+          {
+            "problem": "P-CRM-EXPORT",
+            "investigated": true,
+            "evidence_sufficiency": "sufficient",
+            "confidence": "high",
+            "evidence_verified_rate": 1.0,
+            "unverified_evidence": 0,
+            "rejected_changes": 7,
+            "decoy_selected": false,
+            "expected_undetermined": false,
+            "causal_change_correct": true,
+            "wrong_change_selected": false,
+            "mechanism_correct": true
+          }
+        ]
+      }
+    }
+  ]
+}

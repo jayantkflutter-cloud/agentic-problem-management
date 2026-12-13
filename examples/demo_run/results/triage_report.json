@@ -1,21 +1,21 @@
 {
   "ranked": [
     {
-      "candidate_id": "C1",
-      "priority": "P1",
-      "impact_score": 90.1,
-      "incident_count": 99,
-      "estimated_user_hours_lost": 6128.7,
-      "dependent_cis": [],
-      "rationale": "Email delays on mail-gw-01. Impact score of 90.1 is in the P1 band; not moved, as P1 is the top level. 99 incidents on 21 days (2 Feb to 1 Apr), mostly 14:00-16:00 UTC; ticket mix 21 P2, 50 P3, 28 P4. The CMDB shows no CIs depending on the gateway; it depends on idp-01. User hours are an upper bound because duplicate reports are summed. This applies to every entry. The data ends in early April 2026, so none of these patterns is confirmed as still occurring.",
-      "recommended_next_step": "Assign to Messaging (owner of mail-gw-01) for root cause analysis. First check whether delays still occur, then compare mail gateway queue logs for the 14:00-17:00 UTC bursts with changes made just before the first report on 2 Feb (start from INC0000261)."
-    },
-    {
       "candidate_id": "C2",
       "priority": "P1",
-      "impact_score": 84.1,
-      "incident_count": 78,
-      "estimated_user_hours_lost": 7136.0,
+      "impact_score": 88.0,
+      "incident_count": 123,
+      "estimated_user_hours_lost": 5802.7,
+      "dependent_cis": [],
+      "rationale": "P1 from the tool (impact score 88.0), the highest score of the set. Email (mail-gw-01) is a core service, and the CMDB lists no CIs depending on it. 27 active days over 8 weeks, 3 Feb to 3 Apr, mostly afternoons, with Friday the busiest day. Customers are reported to be receiving mail late. Priority not adjusted. Caveats for all items: user hours are upper bounds, and the data ends 4 Apr 2026, so confirm each pattern is still occurring before committing effort.",
+      "recommended_next_step": "Assign to Messaging for root cause analysis. Start with mail-gw-01 queue depth and delivery latency logs for 13-17 UTC, especially Fridays, and check for changes on or just before 3 Feb, beginning from INC0000280-INC0000282."
+    },
+    {
+      "candidate_id": "C1",
+      "priority": "P1",
+      "impact_score": 85.4,
+      "incident_count": 102,
+      "estimated_user_hours_lost": 5449.3,
       "dependent_cis": [
         "crm-app-01",
         "erp-app-01",
@@ -23,108 +23,108 @@
         "mail-gw-01",
         "vpn-gw-01"
       ],
-      "rationale": "Slow or failing morning sign-in. Impact score of 84.1 is in the P1 band, and it has the highest user-hours figure (upper bound). idp-01 has five dependents, but P1 is already the top level. The tickets are logged against ERP (21), CRM (19), HR Portal (19) and mail (19), not idp-01. All four depend on idp-01, so that link is a hypothesis (medium confidence) that still needs diagnosis.",
-      "recommended_next_step": "Assign to Identity and Access (owner of idp-01) to test the shared-cause hypothesis: compare idp-01 sign-in latency and error logs for 08:00-11:00 UTC with the ticket times from 23 Feb (start from INC0000552), and review changes made just before that date."
+      "rationale": "P1 from the tool (impact score 85.4). It has the widest reach: idp-01 is a core service with five dependent CIs, and ERP, CRM, HR Portal and Email users report the symptom. It ran for 23 active days over 6 weeks, 23 Feb to 3 Apr, mostly 08-11 UTC. It ranks just below C2 only on impact score. The link to idp-01 is a hypothesis: the incidents are filed against the four applications, none against idp-01.",
+      "recommended_next_step": "Assign to Identity and Access. First test the hypothesis by comparing idp-01 authentication latency, timeouts and capacity in the 08-11 UTC windows with sign-in times in INC0000568, INC0000569 and INC0000573, and review changes around 23 Feb. Also check whether idp-01 plays any part in the C3 VPN drops, which fall in the same hours but began earlier."
     },
     {
       "candidate_id": "C3",
       "priority": "P1",
-      "impact_score": 77.6,
-      "incident_count": 101,
-      "estimated_user_hours_lost": 3767.4,
+      "impact_score": 69.0,
+      "incident_count": 108,
+      "estimated_user_hours_lost": 3094.8,
       "dependent_cis": [],
-      "rationale": "Repeated VPN disconnects. Impact score of 77.6 is in the P1 band. It has the most incidents: 101 on 28 days (27 Jan to 2 Apr), mostly 09:00-11:00 UTC, including 22 P2 tickets. No CIs depend on vpn-gw-01; it depends on idp-01 and fw-edge-01.",
-      "recommended_next_step": "Assign to Network Operations (owner of vpn-gw-01) for root cause analysis, starting with gateway session logs for the 09:00-11:00 UTC bursts, including session lifetime or timeout settings (some sessions end after about an hour), and changes before 27 Jan (start from INC0000191)."
-    },
-    {
-      "candidate_id": "C9",
-      "priority": "P2",
-      "impact_score": 54.9,
-      "incident_count": 34,
-      "estimated_user_hours_lost": 3888.5,
-      "dependent_cis": [],
-      "rationale": "HR Portal slow or unavailable in the afternoon. Impact score of 54.9 is in the P2 band; not moved. 34 incidents on 12 days, mostly Monday and Friday. No CIs depend on hr-portal-app-01; it depends on hr-portal-db-01 and idp-01. The candidate reports 503 and gateway errors with restart workarounds.",
-      "recommended_next_step": "Assign to Application Support for root cause analysis, correlating application and hr-portal-db-01 logs with the 503 errors and restarts on Monday and Friday afternoons (start from INC0000359 and INC0001322)."
-    },
-    {
-      "candidate_id": "C6",
-      "priority": "P2",
-      "impact_score": 51.7,
-      "incident_count": 37,
-      "estimated_user_hours_lost": 3604.7,
-      "dependent_cis": [],
-      "rationale": "Department share full on Monday mornings. Impact score of 51.7 is in the P2 band; not moved. All 37 incidents fall on Mondays, on 11 days across 11 weeks, so the timing is highly predictable. No CIs depend on fs-share-01.",
-      "recommended_next_step": "Assign to Infrastructure Operations to trend fs-share-01 capacity from Friday to Monday and identify what fills the share over the weekend (for example backup, export or sync jobs), with a free-space alert as an interim measure."
+      "rationale": "The tool gives P1: the impact score of 69.0 is P2, raised one level because vpn-gw-01 (Remote Access) is a core business service. Remote workers lose established sessions and calls in the morning. It ran for 28 active days over 10 weeks, 27 Jan to 2 Apr. No CIs depend on the VPN gateway; it depends on idp-01 and fw-edge-01. Priority not adjusted further.",
+      "recommended_next_step": "Assign to Network Operations. Start with vpn-gw-01 session termination reasons, concurrent session counts and timeout settings for 08-11 UTC, check fw-edge-01 logs for the same windows, and review changes around 27 Jan, beginning from INC0000193-INC0000196."
     },
     {
       "candidate_id": "C5",
-      "priority": "P3",
-      "impact_score": 46.5,
-      "incident_count": 70,
-      "estimated_user_hours_lost": 1741.9,
+      "priority": "P2",
+      "impact_score": 24.1,
+      "incident_count": 36,
+      "estimated_user_hours_lost": 911.1,
       "dependent_cis": [],
-      "rationale": "Wi-Fi drops when users move between floors. Impact score of 46.5 is in the P3 band. 70 incidents on 23 days; ticket mix is mostly P3 (40) with 10 P2, so no adjustment. No CIs depend on wifi-ctrl-01.",
-      "recommended_next_step": "Assign to Network Operations to analyse wifi-ctrl-01 roaming and handoff logs between floor access points, and review controller or firmware changes just before 11 Feb (start from INC0000367)."
-    },
-    {
-      "candidate_id": "C8",
-      "priority": "P4",
-      "impact_score": 28.5,
-      "incident_count": 38,
-      "estimated_user_hours_lost": 1517.1,
-      "dependent_cis": [],
-      "rationale": "CRM exports failing in the afternoon. Impact score of 28.5 is just below the P3 threshold of 30. Not raised: crm-app-01 has no dependents, and the metrics do not show the cadence accelerating. It is the first P4 to re-check, with 12 of 38 tickets at P2 and a short mean gap of 2.1 days since 9 Mar.",
-      "recommended_next_step": "Assign to Application Support to review CRM export job logs for 14:00-18:00 UTC and changes made just before 9 Mar (start from INC0000825)."
-    },
-    {
-      "candidate_id": "C7",
-      "priority": "P4",
-      "impact_score": 23.7,
-      "incident_count": 32,
-      "estimated_user_hours_lost": 1065.6,
-      "dependent_cis": [],
-      "rationale": "ERP freezes when saving sales orders. Impact score of 23.7 is in the P4 band. No CIs depend on erp-app-01, and no acceleration is shown by the metrics. It is a new pattern since 3 Mar (10 days of incidents), so it is worth watching.",
-      "recommended_next_step": "Assign to Application Support to check erp-app-01 and erp-db-01 for slow queries or lock waits on order save during 10:00-13:00 UTC, and review changes just before 3 Mar (start from INC0000697)."
-    },
-    {
-      "candidate_id": "C10",
-      "priority": "P4",
-      "impact_score": 18.0,
-      "incident_count": 18,
-      "estimated_user_hours_lost": 844.2,
-      "dependent_cis": [],
-      "rationale": "Print queue sticks on Tuesdays. Impact score of 18.0 is in the P4 band. All 18 incidents fall on 6 Tuesdays; no CIs depend on print-srv-01.",
-      "recommended_next_step": "Assign to the Service Desk (CMDB owner of print-srv-01) to check spooler logs and Monday night or Tuesday morning scheduled tasks on the server before the next Tuesday window."
-    },
-    {
-      "candidate_id": "C4",
-      "priority": "P4",
-      "impact_score": 15.9,
-      "incident_count": 16,
-      "estimated_user_hours_lost": 642.4,
-      "dependent_cis": [],
-      "rationale": "VPN connects but internal sites cannot be reached. Impact score of 15.9 is in the P4 band. No CIs depend on vpn-gw-01. The strict Thursday rhythm (all 16 incidents) points to something scheduled, though no changes were examined.",
-      "recommended_next_step": "Assign to Network Operations to check the Thursday change and job schedule for vpn-gw-01 and fw-edge-01 (DNS, routing or firewall rules) against the 14:00-17:00 UTC reports from 26 Feb (start from INC0000628)."
-    },
-    {
-      "candidate_id": "C11",
-      "priority": "P4",
-      "impact_score": 14.4,
-      "incident_count": 18,
-      "estimated_user_hours_lost": 254.6,
-      "dependent_cis": [],
-      "rationale": "CRM-to-calendar sync fails on Wednesdays. Impact score of 14.4 is in the P4 band. All 18 incidents fall on Wednesdays across 7 weeks; no CIs depend on crm-app-01.",
-      "recommended_next_step": "Assign to Application Support to review CRM sync job logs and any Wednesday-morning scheduled jobs or API limits (start from INC0000479)."
+      "rationale": "The tool gives P2. The impact score of 24.1 alone is P4; it was raised because ERP is a core business service and again because a business deadline depends on erp-app-01. Users cannot save sales orders around midday, which directly blocks order entry. It ran for 13 active days over 5 weeks, from 2 Mar to 3 Apr.",
+      "recommended_next_step": "Assign to Application Support. Correlate erp-app-01 and erp-db-01 logs (locks, slow queries, timeouts) for 10-13 UTC with INC0000708 and INC0000711, and review changes around 2 Mar."
     },
     {
       "candidate_id": "C12",
-      "priority": "P4",
-      "impact_score": 7.5,
-      "incident_count": 8,
-      "estimated_user_hours_lost": 272.5,
+      "priority": "P2",
+      "impact_score": 6.6,
+      "incident_count": 7,
+      "estimated_user_hours_lost": 227.3,
       "dependent_cis": [],
-      "rationale": "ERP period-close reports hang at month end. Impact score of 7.5 is in the P4 band. 8 incidents on 3 month-end days (medium confidence); no CIs depend on erp-app-01. The finance deadline may matter to the business, but that is not one of the grounds for raising priority here.",
-      "recommended_next_step": "Assign to Application Support to capture erp-db-01 query and job performance during the next month-end close around 18:00 UTC (compare with INC0000229 and INC0001252)."
+      "rationale": "The tool gives P2. The impact score of 6.6 alone is P4; it was raised because ERP is a core business service and again because a business deadline depends on erp-app-01. Month-end and period-close reports never finish, which puts financial close at risk. The sample is small (3 days at successive month ends), so confidence is medium, but the deadline dependency justifies keeping P2.",
+      "recommended_next_step": "Assign to Application Support to check erp-app-01 batch jobs and erp-db-01 query performance for the evenings of 30 Jan, 27 Feb and 31 Mar (starting from INC0000242), and to monitor the next month-end run."
+    },
+    {
+      "candidate_id": "C4",
+      "priority": "P3",
+      "impact_score": 41.3,
+      "incident_count": 36,
+      "estimated_user_hours_lost": 2308.9,
+      "dependent_cis": [],
+      "rationale": "P3 from the tool (impact score 41.3). File Services is a standard service with no dependent CIs. Users cannot save files on Monday mornings, on 11 Mondays from 19 Jan to 30 Mar. The regular weekly cadence makes it predictable and probably cheap to prevent. Priority not adjusted.",
+      "recommended_next_step": "Assign to Infrastructure Operations. Chart fs-share-01 volume usage from Friday to Monday, identify weekend jobs (backups, exports) that consume space, starting from INC0000109, and add a capacity alert as a workaround."
+    },
+    {
+      "candidate_id": "C6",
+      "priority": "P3",
+      "impact_score": 31.5,
+      "incident_count": 52,
+      "estimated_user_hours_lost": 857.7,
+      "dependent_cis": [],
+      "rationale": "P3 from the tool (impact score 31.5). Wireless is a standard service with no dependent CIs. Connections and video calls drop as users move around the building, on 18 active days over 7 weeks from 10 Feb to 27 Mar.",
+      "recommended_next_step": "Assign to Network Operations. Review wifi-ctrl-01 roaming and handoff events and fast-roaming settings, plus changes around 10 Feb, starting from INC0000360."
+    },
+    {
+      "candidate_id": "C7",
+      "priority": "P3",
+      "impact_score": 30.9,
+      "incident_count": 22,
+      "estimated_user_hours_lost": 2315.2,
+      "dependent_cis": [],
+      "rationale": "P3 from the tool (impact score 30.9). HR Portal is a standard service with no dependent CIs. Staff get 503 or gateway errors and cannot reach payslips or timesheets, on 9 active days from 18 Feb to 30 Mar, mostly afternoons and most often Mondays.",
+      "recommended_next_step": "Assign to Application Support. Examine hr-portal-app-01 error logs and hr-portal-db-01 connection use for 13-15 UTC on the affected days, starting from INC0000498."
+    },
+    {
+      "candidate_id": "C8",
+      "priority": "P3",
+      "impact_score": 19.0,
+      "incident_count": 31,
+      "estimated_user_hours_lost": 573.1,
+      "dependent_cis": [],
+      "rationale": "The tool gives P3: the impact score of 19.0 is P4, raised one level because CRM is a core business service. Data and report exports fail in the afternoons, on 10 active days over 4 weeks from 10 Mar to 3 Apr. It is the most recently started pattern, but the metrics do not show that it is accelerating, so priority is not adjusted.",
+      "recommended_next_step": "Assign to Application Support. Check crm-app-01 export job logs and timeouts for 14-17 UTC and changes around 10 Mar, starting from INC0000865."
+    },
+    {
+      "candidate_id": "C10",
+      "priority": "P3",
+      "impact_score": 15.0,
+      "incident_count": 19,
+      "estimated_user_hours_lost": 417.9,
+      "dependent_cis": [],
+      "rationale": "The tool gives P3: the impact score of 15.0 is P4, raised one level because Remote Access is a core business service. Remote users connect but cannot resolve internal names or open internal apps, on 6 consecutive Thursdays from 26 Feb to 2 Apr.",
+      "recommended_next_step": "Assign to Network Operations. Check vpn-gw-01 DNS push and resolver behaviour and any recurring Thursday afternoon task or change, starting from INC0000654."
+    },
+    {
+      "candidate_id": "C11",
+      "priority": "P3",
+      "impact_score": 14.0,
+      "incident_count": 18,
+      "estimated_user_hours_lost": 240.6,
+      "dependent_cis": [],
+      "rationale": "The tool gives P3: the impact score of 14.0 is P4, raised one level because CRM is a core business service. Activities and meetings are missing from Outlook calendars on 7 consecutive Wednesdays, 18 Feb to 1 Apr, which risks missed customer meetings.",
+      "recommended_next_step": "Assign to Application Support. Review crm-app-01 calendar sync logs and any Wednesday morning scheduled job, starting from INC0000491, with Messaging support on the Outlook side."
+    },
+    {
+      "candidate_id": "C9",
+      "priority": "P4",
+      "impact_score": 20.4,
+      "incident_count": 22,
+      "estimated_user_hours_lost": 997.4,
+      "dependent_cis": [],
+      "rationale": "P4 from the tool (impact score 20.4). Printing is a standard service with no dependent CIs. Queues freeze on Tuesdays late morning, on 6 consecutive Tuesdays from 24 Feb to 31 Mar. It outscores C8, C10 and C11 but ranks lower because their services are core. Priority not adjusted.",
+      "recommended_next_step": "Assign to Service Desk (CI owner). Capture print-srv-01 spooler logs and the stuck job details on a Tuesday, check for weekly scheduled tasks, and start from INC0000603."
     }
   ]
 }

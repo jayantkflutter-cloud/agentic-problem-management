@@ -27,9 +27,16 @@ incidents ─► Pattern Detective ─► Triage Analyst ─► RCA Investigator
 | Every tool call and human decision is logged | `audit.jsonl` |
 
 ## Results
-**No current scores.** An audit found that ticket fields in the synthetic data gave away the answers. The data is
-fixed, but the agents have not been re-run on it yet. What was found, and the earlier numbers:
-[docs/RESULTS.md](docs/RESULTS.md).
+One run of the hardest profile (`hard4`, seed 41) on synthetic data:
+
+| Measure | Result |
+|---|---|
+| Recurring problems found | 12 of 12, no false ones |
+| Root cause correct, where one exists | 10 of 10 |
+| Cases with no findable cause, handled honestly | 2 of 2 |
+
+A perfect score means the benchmark is not yet hard enough, not that this would do the same on real tickets. An audit
+also found and fixed a data leak that had inflated earlier runs: [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Try it without Claude
 ```bash
