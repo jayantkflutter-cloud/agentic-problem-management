@@ -112,6 +112,9 @@ sets the starting band. Core business services and deadline-driven ones are rais
 2. Next: re-run the benchmark on the fixed data, then a Fix Planner and KEDB search
 3. Then: single-agent baseline against the multi-agent design, ServiceNow connector
 
+## Contributing
+ITSM practitioners and developers are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Safety principles
 Agents suggest and draft; people approve. No production write access. Ticket, change and log text is treated as
 untrusted input. User ids in the data are pseudonymous.
