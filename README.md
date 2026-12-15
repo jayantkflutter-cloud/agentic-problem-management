@@ -21,6 +21,8 @@ incidents ─► Pattern Detective ─► Triage Analyst ─► RCA Investigator
 |---|---|
 | Numbers are computed in code, never by a model | impact score, counts and durations are reproducible |
 | Every quote an agent cites is checked against the data | an invented quote blocks sign-off |
+| Each "why" carries its own evidence | a guess cannot pass as a finding |
+| Ticket data is a starting point; monitoring and logs confirm it | reports are late, partial and sometimes wrong |
 | Each agent gets only the read-only tools it needs | no agent can change anything, or approve its own work |
 | The Critic is a separate session that re-queries the data | a second opinion, not a re-read of the first |
 | Approval is plain code outside the agents | a block needs a named person and a written reason to override |

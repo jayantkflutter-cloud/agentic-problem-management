@@ -19,7 +19,8 @@ very good one. A likely reason it is still easy: the 700 noise tickets come from
 repeats word for word and is simple to recognise. The priority match mostly shows that the agent copied the tool.
 The Critic was not tested against wrong reports in this run.
 
-Evidence ownership, supplier write-ups and the failure-time check were added after this run. The agents' prompts
+Evidence ownership, supplier write-ups, issue start times, monitoring data and evidence on each why were added
+after this run. The agents' prompts
 changed with them and have not been re-run, and no benchmark scenario has a supplier in it yet.
 
 ## Earlier audit: a data leak, now fixed

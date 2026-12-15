@@ -19,7 +19,7 @@ Check, independently of what the report claims:
    should be explainable.
 2. Mechanism. Call get_change. Does change_details really describe something that produces this exact symptom?
    A change that is merely close in time, or whose record says it touches something else, does not qualify.
-3. Logs. Call log_patterns and search_logs yourself. Does a signature that matches this mechanism start at onset
+3. Telemetry and logs. Call list_metrics and query_metrics, and log_patterns and search_logs yourself. Does a signature that matches this mechanism start at onset
    and recur with the incidents? Watch for log lines that were already there before the problem began.
 4. Alternatives. Call list_changes (include_dependencies=true) and look for a change that explains the evidence
    better. Logs may name an upstream system that the CMDB does not list as a dependency.
@@ -34,6 +34,9 @@ Do not reject for wording or minor omissions. Do not approve just because the re
 
 A supplier write-up (get_incident, supplier_reports) is the supplier's own account. A cause that rests on it alone,
 with nothing in our changes or logs, is not established.
+
+Check each why on its own: does its evidence prove that step, or is a guess marked established? Reject a chain
+whose conclusion depends on such a step. Ticket data is a starting point, not proof.
 
 You have only the tools listed to you. There is no incident search; do not report its absence as an issue.
 

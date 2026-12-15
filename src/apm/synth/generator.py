@@ -76,6 +76,39 @@ _CATEGORY = {
 }
 
 
+# What monitoring would chart for each fault: (metric, normal level, level while failing). Problems with no findable
+# cause have none.
+_METRICS = {
+    "P-VPN-REKEY": ("ike_rekey_failures", 1, 40), "P-HRPORTAL-LEAK": ("jvm_heap_used_percent", 45, 97),
+    "P-FS-LOGROTATE": ("disk_used_percent", 62, 99), "P-ERP-MONTHEND": ("db_lock_wait_seconds", 2, 48),
+    "P-VPN-DNS": ("dns_query_timeouts", 1, 312), "P-MAIL-DELAY": ("mail_queue_depth", 20, 1800),
+    "P-ERP-DBPOOL": ("db_connections_in_use", 45, 100), "P-IDP-LATENCY": ("directory_lookup_p95_ms", 300, 4200),
+    "P-WIFI-ROAM": ("client_deauths", 2, 60), "P-CRM-EXPORT": ("requests_rejected_429", 0, 180),
+}
+
+
+def _metric_rows(seed: int, days: int, cmdb: list[dict], scenarios, events: dict) -> list[dict]:
+    """Hourly working-day series: CPU on every CI (ordinary noise) and the fault metrics, raised during failures."""
+    rng = random.Random(f"{seed}-metrics")
+    series = {(c["ci"], "cpu_percent"): (30, {}) for c in cmdb}
+    for sc in scenarios:
+        if sc.id in _METRICS and not sc.undetermined:
+            name, normal, failing = _METRICS[sc.id]
+            high = {e.replace(minute=0): failing for e in events.get(sc.id, [])}
+            series[(sc.cause_ci or sc.ci, name)] = (normal, high)
+    rows = []
+    for (ci, metric), (normal, high) in series.items():
+        for d in range(days):
+            for hour in range(6, 21):
+                ts = START + timedelta(days=d, hours=hour)
+                base = high.get(ts, normal)
+                value = max(0, round(base * rng.uniform(0.85, 1.15), 1))
+                if metric.endswith("_percent"):
+                    value = min(value, 100.0)
+                rows.append({"ts": _iso(ts), "ci": ci, "metric": metric, "value": value})
+    return rows
+
+
 def _iso(dt: datetime) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -89,13 +122,15 @@ class Environment:
     changes: list[dict]
     logs: list[dict]
     ground_truth: dict = field(default_factory=dict)
+    metrics: list[dict] = field(default_factory=list)
 
     def write(self, out_dir: str | Path) -> Path:
         """Write the observable data and, separately, the hidden ground truth."""
         out = Path(out_dir)
         (out / "env").mkdir(parents=True, exist_ok=True)
         (out / "eval").mkdir(parents=True, exist_ok=True)
-        for name, rows in (("incidents", self.incidents), ("changes", self.changes), ("logs", self.logs)):
+        for name, rows in (("incidents", self.incidents), ("changes", self.changes), ("logs", self.logs),
+                           ("metrics", self.metrics)):
             with open(out / "env" / f"{name}.jsonl", "w", encoding="utf-8") as f:
                 for row in rows:
                     f.write(json.dumps(row) + "\n")
@@ -233,9 +268,11 @@ def generate(seed: int = 42, days: int = 90, noise_incidents: int | None = None,
         incidents.append(row)
         incident_scenario[row["_tmp"]] = scenario
 
+    events: dict[str, list[datetime]] = {}
     for sc in scenarios:
         for d in _occurrence_days(rng, sc, days):
             event = START + timedelta(days=d, hours=rng.randint(*sc.hours), minutes=rng.randint(0, 59))
+            events.setdefault(sc.id, []).append(event)
             # lines are listed cause first, so give them times in that order
             lines = [(sc.cause_ci or sc.ci, x) for x in sc.log_lines] + [(sc.ci, x) for x in sc.symptom_log_lines]
             offsets = sorted((rng.randint(0, 6) for _ in lines), reverse=True)
@@ -253,6 +290,7 @@ def generate(seed: int = 42, days: int = 90, noise_incidents: int | None = None,
                     inc_ci, sym = sc.ci, rng.choice(symptoms)
                 users = rng.randint(*sc.affected_users) if rng.random() < 0.6 else 1
                 new_incident(opened, inc_ci, sym, rng.choice(descs), users, rng.choice(sc.resolution_notes), sc.id)
+                incidents[-1]["_event"] = event
 
     for sc in scenarios:  # loud lines that are NOT the cause: present before onset too
         if not sc.background_logs:
@@ -278,6 +316,13 @@ def generate(seed: int = 42, days: int = 90, noise_incidents: int | None = None,
     # Number incidents chronologically and map ground truth
     incidents.sort(key=lambda r: r["opened_at"])
     truth_incidents: dict[str, list[str]] = {sc.id: [] for sc in scenarios}
+    # When the issue started, as distinct from when it was reported (opened_at). Desks often do not capture it.
+    clock = random.Random(f"{seed}-started")
+    for row in incidents:
+        opened = datetime.strptime(row["opened_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        event = row.pop("_event", None) or opened - timedelta(minutes=clock.randint(2, 40))
+        started = event + (opened - event) * clock.uniform(0, 0.5)
+        row["started_at"] = None if clock.random() < 0.15 else _iso(started)
     for i, row in enumerate(incidents, start=1):
         row["number"] = f"INC{i:07d}"
         sid = incident_scenario[row.pop("_tmp")]
@@ -324,4 +369,5 @@ def generate(seed: int = 42, days: int = 90, noise_incidents: int | None = None,
 
     for c in changes:
         c.pop("key")
-    return Environment(seed, days, cmdb, incidents, changes, logs, ground_truth)
+    metrics = _metric_rows(seed, days, cmdb, scenarios, events)
+    return Environment(seed, days, cmdb, incidents, changes, logs, ground_truth, metrics)

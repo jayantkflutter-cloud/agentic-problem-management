@@ -16,7 +16,9 @@ from apm.synth import generate
 
 @pytest.fixture(scope="module")
 def env(tmp_path_factory):
-    return generate(seed=1, profile="hard").write(tmp_path_factory.mktemp("gate"))
+    out = generate(seed=1, profile="hard").write(tmp_path_factory.mktemp("gate"))
+    (out / "env" / "metrics.jsonl").unlink()  # telemetry checks have their own tests
+    return out
 
 
 @pytest.fixture(scope="module")
@@ -64,7 +66,8 @@ def _codes(out):
 
 def test_open_then_sign_off(env, vpn, tmp_path):
     out = _write_run(tmp_path / "r", env, vpn, _rca(vpn["causal_change"]))
-    assert gate.get_item(out, "C1")["status"] == "pending_approval" and not _codes(out)
+    assert gate.get_item(out, "C1")["status"] == "pending_approval"
+    assert not _codes(out) - {"no_telemetry", "open_why"}  # warnings: no monitoring data, plain-text why
     with pytest.raises(gate.GateError):  # sign-off cannot skip opening the problem
         gate.sign_off(out, "C1", "sam")
     rec = gate.open_problem(out, "C1", "alex")
@@ -200,7 +203,7 @@ def test_cmdb_quote_from_the_reverse_dependency_list_verifies(env):
 
 def test_critic_is_read_only():
     assert CRITIC_TOOLS <= {"get_incident", "impact_metrics", "cmdb_lookup", "log_patterns", "search_logs",
-                            "list_changes", "get_change"}
+                            "list_changes", "get_change", "list_metrics", "query_metrics"}
 
 
 def test_challenge_builds_wrong_reports_and_scores_them(env, vpn, truth, tmp_path):

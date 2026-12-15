@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ProblemCandidate(BaseModel):
@@ -47,8 +47,8 @@ class TriageReport(BaseModel):
 
 
 class Evidence(BaseModel):
-    kind: Literal["change", "log", "incident", "cmdb", "supplier"]
-    ref: str = Field(description="Change number, CI name (for logs and cmdb), incident number, or supplier report id")
+    kind: Literal["change", "log", "metric", "incident", "cmdb", "supplier"]
+    ref: str = Field(description="Change number, CI name (for logs and cmdb), incident number, supplier report id, or 'ci/metric' for a metric")
     quote: str = Field(description="Text copied EXACTLY from the tool result, at least a few words")
     supports: str = Field(description="What this evidence shows")
 
@@ -66,6 +66,13 @@ class RejectedChange(BaseModel):
     reason: str
 
 
+class Why(BaseModel):
+    question: str = Field(description="The why being asked")
+    answer: str
+    evidence: list[Evidence] = Field(default_factory=list, description="Proof for this answer")
+    established: bool = Field(description="False if the evidence does not prove this answer; say so, do not guess")
+
+
 class RCAReport(BaseModel):
     candidate_id: str
     hypotheses: list[Hypothesis] = Field(description="At least two competing hypotheses when evidence allows")
@@ -73,11 +80,17 @@ class RCAReport(BaseModel):
     causal_change: str | None = Field(description="Change number that introduced the problem, or null")
     confidence: Literal["low", "medium", "high"]
     evidence_sufficiency: Literal["sufficient", "partial", "insufficient"]
-    five_whys: list[str]
+    five_whys: list[Why] = Field(description="Symptom to underlying cause, as many steps as the evidence supports")
     rejected_changes: list[RejectedChange] = Field(default_factory=list)
     workaround: str
     permanent_fix: str
     open_questions: list[str] = Field(default_factory=list)
+
+    @field_validator("five_whys", mode="before")
+    @classmethod
+    def _plain_text_whys(cls, value):
+        """Reports saved before each why carried evidence hold plain sentences."""
+        return [{"question": "", "answer": w, "established": False} if isinstance(w, str) else w for w in value]
 
 
 class CriticReview(BaseModel):

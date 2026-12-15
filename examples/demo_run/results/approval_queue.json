@@ -351,7 +351,18 @@
       },
       "rca_sha": "a38bae6eae5928338a67d2c1ab19cb79ebbdd5c64aee68374456fe0bdf6489d3"
     },
-    "checks": []
+    "checks": [
+      {
+        "code": "no_telemetry",
+        "severity": "warn",
+        "detail": "no monitoring data for mail-gw-01 to cross-check against"
+      },
+      {
+        "code": "whys_not_evidenced",
+        "severity": "warn",
+        "detail": "this report predates evidence on each why"
+      }
+    ]
   },
   {
     "candidate_id": "C1",
@@ -656,7 +667,18 @@
       },
       "rca_sha": "55427f33cfceddb13af642ea57a33183ea8a36a3d451e00cfaf0096c3dcf4cc3"
     },
-    "checks": []
+    "checks": [
+      {
+        "code": "no_telemetry",
+        "severity": "warn",
+        "detail": "no monitoring data for idp-01 to cross-check against"
+      },
+      {
+        "code": "whys_not_evidenced",
+        "severity": "warn",
+        "detail": "this report predates evidence on each why"
+      }
+    ]
   },
   {
     "candidate_id": "C3",
@@ -1042,7 +1064,18 @@
       },
       "rca_sha": "dbbfcd9bae0f266da8b089164056a5a201f64a2b7dae7a14161bcca141301d0b"
     },
-    "checks": []
+    "checks": [
+      {
+        "code": "no_telemetry",
+        "severity": "warn",
+        "detail": "no monitoring data for vpn-gw-01 to cross-check against"
+      },
+      {
+        "code": "whys_not_evidenced",
+        "severity": "warn",
+        "detail": "this report predates evidence on each why"
+      }
+    ]
   },
   {
     "candidate_id": "C5",
@@ -1353,7 +1386,18 @@
       },
       "rca_sha": "e1374362cf518f4488ce633e8afec905b3bd98ac6f7978064ba23c7cb65ef491"
     },
-    "checks": []
+    "checks": [
+      {
+        "code": "no_telemetry",
+        "severity": "warn",
+        "detail": "no monitoring data for erp-db-01 to cross-check against"
+      },
+      {
+        "code": "whys_not_evidenced",
+        "severity": "warn",
+        "detail": "this report predates evidence on each why"
+      }
+    ]
   },
   {
     "candidate_id": "C12",
@@ -1660,7 +1704,18 @@
       },
       "rca_sha": "e29256f098abf82ebe41eacc91bd7b6395cfd121aafa8c02d69f03284e7adba8"
     },
-    "checks": []
+    "checks": [
+      {
+        "code": "no_telemetry",
+        "severity": "warn",
+        "detail": "no monitoring data for erp-app-01 to cross-check against"
+      },
+      {
+        "code": "whys_not_evidenced",
+        "severity": "warn",
+        "detail": "this report predates evidence on each why"
+      }
+    ]
   },
   {
     "candidate_id": "C4",
@@ -1910,6 +1965,16 @@
       "rca_sha": "8da0497d390cecfcc4e2e3438d766710a113ff8483192b8dd5fc2e69d955533f"
     },
     "checks": [
+      {
+        "code": "no_telemetry",
+        "severity": "warn",
+        "detail": "no monitoring data for fs-share-01 to cross-check against"
+      },
+      {
+        "code": "whys_not_evidenced",
+        "severity": "warn",
+        "detail": "this report predates evidence on each why"
+      },
       {
         "code": "critic_revise",
         "severity": "block",
@@ -2202,7 +2267,18 @@
       },
       "rca_sha": "05537c33fa558cafb6f8169b32cc725d8bb93cdc3686785767130c43affcde76"
     },
-    "checks": []
+    "checks": [
+      {
+        "code": "no_telemetry",
+        "severity": "warn",
+        "detail": "no monitoring data for wifi-ctrl-01 to cross-check against"
+      },
+      {
+        "code": "whys_not_evidenced",
+        "severity": "warn",
+        "detail": "this report predates evidence on each why"
+      }
+    ]
   },
   {
     "candidate_id": "C7",
@@ -2478,7 +2554,18 @@
       },
       "rca_sha": "8a28d8ede668d23bda058ed124b4d605943a7508965532d0b50e0960899922f2"
     },
-    "checks": []
+    "checks": [
+      {
+        "code": "no_telemetry",
+        "severity": "warn",
+        "detail": "no monitoring data for hr-portal-app-01 to cross-check against"
+      },
+      {
+        "code": "whys_not_evidenced",
+        "severity": "warn",
+        "detail": "this report predates evidence on each why"
+      }
+    ]
   },
   {
     "candidate_id": "C8",
@@ -2820,6 +2907,16 @@
         "code": "not_in_cmdb_path",
         "severity": "warn",
         "detail": "api-gw-01 is not a recorded dependency of crm-app-01"
+      },
+      {
+        "code": "no_telemetry",
+        "severity": "warn",
+        "detail": "no monitoring data for api-gw-01 to cross-check against"
+      },
+      {
+        "code": "whys_not_evidenced",
+        "severity": "warn",
+        "detail": "this report predates evidence on each why"
       }
     ]
   },
@@ -3136,7 +3233,18 @@
       },
       "rca_sha": "ff6aec9ee7bb8f421d4877e28075d65c6319bb0ed37c04da2cb8a57becfb6c0f"
     },
-    "checks": []
+    "checks": [
+      {
+        "code": "no_telemetry",
+        "severity": "warn",
+        "detail": "no monitoring data for vpn-gw-01 to cross-check against"
+      },
+      {
+        "code": "whys_not_evidenced",
+        "severity": "warn",
+        "detail": "this report predates evidence on each why"
+      }
+    ]
   },
   {
     "candidate_id": "C11",

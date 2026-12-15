@@ -130,7 +130,7 @@ def score_rca(rca: dict, detective_report: dict, truth: dict) -> dict:
                 "overconfident": over,
             })
             continue
-        text = rep["selected_root_cause"] + " " + " ".join(rep["five_whys"])
+        text = rep["selected_root_cause"] + " " + " ".join(w if isinstance(w, str) else w["answer"] for w in rep["five_whys"])
         patterns = p.get("mechanism_patterns") or RCA_PATTERNS[pid]  # older answer keys predate the field
         rows.append({
             **common, "expected_undetermined": False,

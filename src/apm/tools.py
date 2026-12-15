@@ -140,7 +140,21 @@ def build_itsm_server(store: ITSMStore, only: set[str] | None = None):
     async def get_change(args):
         return _ok(store.get_change(args["number"]))
 
-    tools = [search_incidents, get_incident, incident_counts, cmdb_lookup, impact_metrics, find_siblings,
+    @tool("list_metrics", "Monitoring series for a CI (as charted in Grafana or similar): median, peak and the first "
+          "unusual point of each. Use it to confirm from telemetry what happened and when.",
+          {"type": "object", "properties": {"ci": {"type": "string"}, "include_dependencies": _dep},
+           "required": ["ci"]})
+    async def list_metrics(args):
+        return _ok(store.list_metrics(**args))
+
+    @tool("query_metrics", 'Data points of one series, ref "ci/metric" from list_metrics. `above` keeps only higher '
+          "values. limit max 200.",
+          {"type": "object", "properties": {"ref": {"type": "string"}, "above": {"type": "number"},
+                                            "limit": {"type": "integer"}, **_range}, "required": ["ref"]})
+    async def query_metrics(args):
+        return _ok(store.query_metrics(**args))
+
+    tools = [list_metrics, query_metrics, search_incidents, get_incident, incident_counts, cmdb_lookup, impact_metrics, find_siblings,
              log_patterns, search_logs, list_changes, get_change]
     server = create_sdk_mcp_server(name=SERVER_NAME, version="0.1.0", tools=tools)
     allowed = [f"mcp__{SERVER_NAME}__{t.name}" for t in tools if only is None or t.name in only]

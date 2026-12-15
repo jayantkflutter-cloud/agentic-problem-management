@@ -44,9 +44,23 @@ optional `supplier_reports.jsonl` beside the incidents, one per line:
 The agents see it with the linked incidents, as the supplier's account to be tested. A cause resting on it with no
 log of ours to back it is blocked.
 
-## Failure time and report time
-A ticket shows when someone reported a failure, not when it happened. Sign-off is blocked unless a cited log line
-first appears after the change. Where the service desk records `failed_at` on an incident, the timing check uses it.
+## Ticket data is a starting point
+| Time | Field | Meaning |
+|---|---|---|
+| Issue start | `started_at` | when the fault actually began, where it was captured |
+| Issue reported | `opened_at` | when someone told the service desk |
+
+Timing is checked against the start time, falling back to the report time, and confirmed from telemetry or logs.
+
+## Root cause forensics
+- The Investigator treats ticket text, triage notes and supplier accounts as claims to test.
+- It cross-checks monitoring data. An export from Grafana, Prometheus or similar goes in `metrics.jsonl`
+  (`ts`, `ci`, `metric`, `value`). There is no live connection to those tools yet.
+- It keeps asking why until the evidence runs out. **Every why carries its own evidence**, or is marked not
+  established.
+
+Sign-off is blocked when monitoring data exists for the causing component and none is cited, when no log or metric
+backs the timing, or when a why is stated as fact without evidence.
 
 ## Measures
 `python -m apm.cli metrics`: candidates awaiting a decision, records by status and priority, incidents covered,

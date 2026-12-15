@@ -83,6 +83,7 @@ def checks(rca: dict | None, review: dict | None, incident_numbers: list[str], s
                                    f"{change['ci']} is not a recorded dependency of {', '.join(cis)}"))
     if number is not None:
         flags += _timing_and_supplier(report, number, store)
+        flags += _why_chain(report["five_whys"])
     if report["confidence"] == "high" and report["evidence_sufficiency"] != "sufficient":
         flags.append(_flag("overconfident", "warn", "high confidence without sufficient evidence"))
     if not review or "review" not in review:
@@ -95,9 +96,9 @@ def checks(rca: dict | None, review: dict | None, incident_numbers: list[str], s
 
 
 def _onset(incident_numbers: list[str], store: ITSMStore) -> str | None:
-    """Earliest known failure. Uses `failed_at` where the service desk captured it, else when it was reported."""
+    """Earliest known start of the issue, falling back to report time where the start was not captured."""
     found = [store.get_incident(n) for n in incident_numbers]
-    return min((i.get("failed_at") or i["opened_at"] for i in found if "opened_at" in i), default=None)
+    return min((store.started(i) for i in found if "opened_at" in i), default=None)
 
 
 def _timing_and_supplier(report: dict, number: str, store: ITSMStore) -> list[dict]:
@@ -106,16 +107,34 @@ def _timing_and_supplier(report: dict, number: str, store: ITSMStore) -> list[di
         return []  # already blocked as no_evidence
     flags = []
     start = store.get_change(number).get("planned_start")
-    logged = [store.first_logged(e["ref"], e["quote"]) for e in supporting if e["kind"] == "log"]
-    if not (start and any(t and t >= start for t in logged)):
+    seen = [store.observed_at(e["kind"], e["ref"], e["quote"]) for e in supporting if e["kind"] in ("log", "metric")]
+    if not (start and any(t and t >= start for t in seen)):
         flags.append(_flag("failure_time_unconfirmed", "block",
-                           "no cited log line first appears after the change; ticket times show when it was "
-                           "reported, not when it failed"))
+                           "no cited log line or metric point is recorded after the change; ticket times are only a "
+                           "starting point"))
+    ci = store.get_change(number).get("ci")
+    if not any(r["ci"] == ci for r in store.metrics):
+        flags.append(_flag("no_telemetry", "warn", f"no monitoring data for {ci} to cross-check against"))
+    elif not any(e["kind"] == "metric" for e in supporting):
+        flags.append(_flag("not_cross_checked", "block", f"monitoring data exists for {ci} but none is cited"))
     theirs = [e for e in supporting if e["kind"] == "supplier"]
-    if theirs and not any(e["kind"] == "log" for e in supporting):
+    if theirs and not any(e["kind"] in ("log", "metric") for e in supporting):
         flags.append(_flag("supplier_claim_only", "block",
-                           "the cause rests on the supplier's account with nothing in our logs to back it"))
+                           "the cause rests on the supplier's account with nothing in our logs or monitoring to back it"))
     return flags
+
+
+def _why_chain(whys: list) -> list[dict]:
+    """Each why must carry its own proof, or say that it is not established."""
+    if any(isinstance(w, str) for w in whys):
+        return [_flag("whys_not_evidenced", "warn", "this report predates evidence on each why")]
+    bare = [n for n, w in enumerate(whys, 1) if w["established"] and not w["evidence"]]
+    if bare:
+        return [_flag("unproven_why", "block", f"why {', '.join(map(str, bare))} stated as fact without evidence")]
+    open_ones = [n for n, w in enumerate(whys, 1) if not w["established"]]
+    if open_ones:
+        return [_flag("open_why", "warn", f"why {', '.join(map(str, open_ones))} not yet established")]
+    return []
 
 
 def _cause_owner(number: str | None, store: ITSMStore) -> dict:

@@ -78,6 +78,9 @@ class ITSMStore:
         # optional: what third parties have told us (their root cause write-up, and a deep dive if they share one)
         path = env / "supplier_reports.jsonl"
         self.supplier_reports: list[dict] = self._jsonl(path) if path.exists() else []
+        # optional export from monitoring (Grafana, Prometheus and the like): ts, ci, metric, value
+        path = env / "metrics.jsonl"
+        self.metrics: list[dict] = self._jsonl(path) if path.exists() else []
         self._by_number = {i["number"]: i for i in self.incidents}
         self._cmdb = {c["ci"]: c for c in self.cmdb}
 
@@ -162,6 +165,11 @@ class ITSMStore:
             return {"error": f"unknown CI {ci}"}
         return {**rec, "depended_on_by": sorted(c["ci"] for c in self.cmdb if ci in c["depends_on"])}
 
+    @staticmethod
+    def started(incident: dict) -> str:
+        """Best known start of the issue: `started_at` where captured, else when it was reported."""
+        return incident.get("started_at") or incident["opened_at"]
+
     def impact_metrics(self, incident_numbers: list[str]) -> dict:
         found = [self._by_number[n] for n in dict.fromkeys(incident_numbers) if n in self._by_number]
         unknown = [n for n in incident_numbers if n not in self._by_number]
@@ -184,7 +192,9 @@ class ITSMStore:
             "incident_count": len(found),
             "distinct_days": len(days),
             "weeks_active": len(weeks),
-            "first_seen": opened[0].strftime(_FMT),
+            "first_started": min(self.started(i) for i in found),
+            "start_time_recorded": sum(bool(i.get("started_at")) for i in found),
+            "first_seen": opened[0].strftime(_FMT),  # first report
             "last_seen": opened[-1].strftime(_FMT),
             "mean_gap_between_active_days": round(sum(gaps) / len(gaps), 1) if gaps else None,
             "weekday_distribution": dict(wd.most_common()),
@@ -290,6 +300,9 @@ class ITSMStore:
         elif kind == "supplier":
             r = next((r for r in self.supplier_reports if r["id"] == ref), None)
             hay = f"{r.get('statement', '')} {r.get('deep_dive', '')}" if r else None
+        elif kind == "metric":
+            lines = [self._metric_line(r) for r in self.metrics if f"{r['ci']}/{r['metric']}" == ref]
+            hay = " || ".join(lines) if lines else None
         else:
             return False, f"unknown evidence kind {kind}"
         if hay is None:
@@ -298,7 +311,7 @@ class ITSMStore:
 
     def evidence_owner(self, kind: str, ref: str) -> dict:
         """Who holds a piece of evidence: the owning team from the CMDB, and the supplier if it is a third party's."""
-        ci, supplier = ref, None
+        ci, supplier = ref.split("/")[0], None  # metric refs are "ci/metric"
         if kind == "change":
             ci = self.get_change(ref).get("ci")
         elif kind == "incident":
@@ -308,6 +321,47 @@ class ITSMStore:
             ci, supplier = report.get("ci"), report.get("supplier")
         rec = self._cmdb.get(ci, {})
         return {"ci": ci, "owner": rec.get("owner"), "supplier": supplier or rec.get("supplier")}
+
+    # ---- telemetry --------------------------------------------------------------------------------
+
+    @staticmethod
+    def _metric_line(r: dict) -> str:
+        return f"{r['ci']} {r['metric']}={r['value']} at {r['ts']}"
+
+    def list_metrics(self, ci: str, include_dependencies=False) -> dict:
+        """One summary per series. `first_unusual` is the first point above 1.3 times the median."""
+        scope = self._scope(ci, include_dependencies) or set()
+        groups: dict[tuple[str, str], list[dict]] = {}
+        for r in self.metrics:
+            if r["ci"] in scope:
+                groups.setdefault((r["ci"], r["metric"]), []).append(r)
+        out = []
+        for (c, name), rows in sorted(groups.items()):
+            values = sorted(r["value"] for r in rows)
+            median = values[len(values) // 2]
+            threshold = max(median * 1.3, median + 1)
+            unusual = [r for r in rows if r["value"] > threshold]
+            first = min(unusual, key=lambda r: r["ts"], default=None)
+            out.append({"ref": f"{c}/{name}", "median": median, "max": values[-1], "threshold": round(threshold, 1),
+                        "unusual_points": len(unusual), "unusual_days": len({r["ts"][:10] for r in unusual}),
+                        "first_unusual": self._metric_line(first) if first else None})
+        return {"series": out}
+
+    def query_metrics(self, ref: str, since=None, until=None, above=None, limit=60) -> dict:
+        """Points of one series ("ci/metric"), optionally only those above a value."""
+        rows = [r for r in self.metrics if f"{r['ci']}/{r['metric']}" == ref
+                and (not since or r["ts"][:10] >= since) and (not until or r["ts"][:10] <= until)
+                and (above is None or r["value"] > above)]
+        limit = max(1, min(int(limit or 60), 200))
+        return {"total_matches": len(rows), "points": [self._metric_line(r) for r in rows[:limit]]}
+
+    def observed_at(self, kind: str, ref: str, quote: str) -> str | None:
+        """When a cited log line or metric point was recorded."""
+        if kind == "log":
+            return self.first_logged(ref, quote)
+        q = " ".join(quote.lower().split())
+        return min((r["ts"] for r in self.metrics
+                    if f"{r['ci']}/{r['metric']}" == ref and q in self._metric_line(r).lower()), default=None)
 
     def first_logged(self, ci: str, quote: str) -> str | None:
         """When a cited log line was first written."""

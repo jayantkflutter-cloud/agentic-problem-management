@@ -14,13 +14,14 @@ def verify_rca(report: RCAReport, store: ITSMStore) -> dict:
 
     This proves a quote exists in the record it names, not that it supports the conclusion."""
     items, failed, owned = 0, [], []
-    for h in report.hypotheses:
-        for e in h.supporting + h.contradicting:
-            items += 1
-            ok, why = store.verify_evidence(e.kind, e.ref, e.quote)
-            owned.append({"kind": e.kind, "ref": e.ref, "verified": ok, **store.evidence_owner(e.kind, e.ref)})
-            if not ok:
-                failed.append({"kind": e.kind, "ref": e.ref, "quote": e.quote[:120], "why": why})
+    cited = [e for h in report.hypotheses for e in h.supporting + h.contradicting]
+    cited += [e for why in report.five_whys for e in why.evidence]
+    for e in cited:
+        items += 1
+        ok, why = store.verify_evidence(e.kind, e.ref, e.quote)
+        owned.append({"kind": e.kind, "ref": e.ref, "verified": ok, **store.evidence_owner(e.kind, e.ref)})
+        if not ok:
+            failed.append({"kind": e.kind, "ref": e.ref, "quote": e.quote[:120], "why": why})
     cc_ok = report.causal_change is None or store.get_change(report.causal_change).get("number") == report.causal_change
     return {
         "evidence_items": items,
