@@ -266,6 +266,72 @@
         "causal_change_exists": true
       }
     },
+    "evidence": [
+      {
+        "kind": "change",
+        "ref": "CHG0000012",
+        "verified": true,
+        "ci": "mail-gw-01",
+        "owner": "Messaging",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "mail-gw-01",
+        "verified": true,
+        "ci": "mail-gw-01",
+        "owner": "Messaging",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "mail-gw-01",
+        "verified": true,
+        "ci": "mail-gw-01",
+        "owner": "Messaging",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000280",
+        "verified": true,
+        "ci": "mail-gw-01",
+        "owner": "Messaging",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "mail-gw-01",
+        "verified": true,
+        "ci": "mail-gw-01",
+        "owner": "Messaging",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000011",
+        "verified": true,
+        "ci": "mail-gw-01",
+        "owner": "Messaging",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      }
+    ],
     "critic": {
       "review": {
         "candidate_id": "C2",
@@ -519,6 +585,56 @@
         "causal_change_exists": true
       }
     },
+    "evidence": [
+      {
+        "kind": "change",
+        "ref": "CHG0000022",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000568",
+        "verified": true,
+        "ci": "hr-portal-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      }
+    ],
     "critic": {
       "review": {
         "candidate_id": "C1",
@@ -823,6 +939,88 @@
         "causal_change_exists": true
       }
     },
+    "evidence": [
+      {
+        "kind": "change",
+        "ref": "CHG0000008",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "vpn-gw-01",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "vpn-gw-01",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000874",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000416",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "vpn-gw-01",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000022",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000009",
+        "verified": true,
+        "ci": "fw-edge-01",
+        "owner": "Security Operations",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000009",
+        "verified": true,
+        "ci": "fw-edge-01",
+        "owner": "Security Operations",
+        "supplier": null
+      }
+    ],
     "critic": {
       "review": {
         "candidate_id": "C3",
@@ -1054,6 +1252,88 @@
         "causal_change_exists": true
       }
     },
+    "evidence": [
+      {
+        "kind": "change",
+        "ref": "CHG0000027",
+        "verified": true,
+        "ci": "erp-db-01",
+        "owner": "Database Administration",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "erp-db-01",
+        "verified": true,
+        "ci": "erp-db-01",
+        "owner": "Database Administration",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "erp-db-01",
+        "verified": true,
+        "ci": "erp-db-01",
+        "owner": "Database Administration",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000708",
+        "verified": true,
+        "ci": "erp-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0001345",
+        "verified": true,
+        "ci": "erp-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000026",
+        "verified": true,
+        "ci": "erp-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000026",
+        "verified": true,
+        "ci": "erp-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000022",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000708",
+        "verified": true,
+        "ci": "erp-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      }
+    ],
     "critic": {
       "review": {
         "candidate_id": "C5",
@@ -1272,6 +1552,96 @@
         "causal_change_exists": true
       }
     },
+    "evidence": [
+      {
+        "kind": "change",
+        "ref": "CHG0000007",
+        "verified": true,
+        "ci": "erp-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "erp-app-01",
+        "verified": true,
+        "ci": "erp-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "erp-app-01",
+        "verified": true,
+        "ci": "erp-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "erp-app-01",
+        "verified": true,
+        "ci": "erp-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000244",
+        "verified": true,
+        "ci": "erp-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "erp-app-01",
+        "verified": true,
+        "ci": "erp-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000027",
+        "verified": true,
+        "ci": "erp-db-01",
+        "owner": "Database Administration",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "erp-db-01",
+        "verified": true,
+        "ci": "erp-db-01",
+        "owner": "Database Administration",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "erp-db-01",
+        "verified": true,
+        "ci": "erp-db-01",
+        "owner": "Database Administration",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000010",
+        "verified": true,
+        "ci": "erp-db-01",
+        "owner": "Database Administration",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000010",
+        "verified": true,
+        "ci": "erp-db-01",
+        "owner": "Database Administration",
+        "supplier": null
+      }
+    ],
     "critic": {
       "review": {
         "candidate_id": "C12",
@@ -1453,6 +1823,72 @@
         "causal_change_exists": true
       }
     },
+    "evidence": [
+      {
+        "kind": "change",
+        "ref": "CHG0000003",
+        "verified": true,
+        "ci": "fs-share-01",
+        "owner": "Infrastructure Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "fs-share-01",
+        "verified": true,
+        "ci": "fs-share-01",
+        "owner": "Infrastructure Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "fs-share-01",
+        "verified": true,
+        "ci": "fs-share-01",
+        "owner": "Infrastructure Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "fs-share-01",
+        "verified": true,
+        "ci": "fs-share-01",
+        "owner": "Infrastructure Operations",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000109",
+        "verified": true,
+        "ci": "fs-share-01",
+        "owner": "Infrastructure Operations",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0001244",
+        "verified": true,
+        "ci": "fs-share-01",
+        "owner": "Infrastructure Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "fs-share-01",
+        "verified": true,
+        "ci": "fs-share-01",
+        "owner": "Infrastructure Operations",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000449",
+        "verified": true,
+        "ci": "fs-share-01",
+        "owner": "Infrastructure Operations",
+        "supplier": null
+      }
+    ],
     "critic": {
       "review": {
         "candidate_id": "C4",
@@ -1680,6 +2116,72 @@
         "causal_change_exists": true
       }
     },
+    "evidence": [
+      {
+        "kind": "change",
+        "ref": "CHG0000017",
+        "verified": true,
+        "ci": "wifi-ctrl-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "wifi-ctrl-01",
+        "verified": true,
+        "ci": "wifi-ctrl-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "wifi-ctrl-01",
+        "verified": true,
+        "ci": "wifi-ctrl-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000360",
+        "verified": true,
+        "ci": "wifi-ctrl-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000018",
+        "verified": true,
+        "ci": "wifi-ctrl-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "wifi-ctrl-01",
+        "verified": true,
+        "ci": "wifi-ctrl-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000014",
+        "verified": true,
+        "ci": "wifi-ctrl-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "wifi-ctrl-01",
+        "verified": true,
+        "ci": "wifi-ctrl-01",
+        "owner": "Network Operations",
+        "supplier": null
+      }
+    ],
     "critic": {
       "review": {
         "candidate_id": "C6",
@@ -1884,6 +2386,80 @@
         "causal_change_exists": true
       }
     },
+    "evidence": [
+      {
+        "kind": "change",
+        "ref": "CHG0000016",
+        "verified": true,
+        "ci": "hr-portal-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "hr-portal-app-01",
+        "verified": true,
+        "ci": "hr-portal-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "hr-portal-app-01",
+        "verified": true,
+        "ci": "hr-portal-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "hr-portal-app-01",
+        "verified": true,
+        "ci": "hr-portal-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000498",
+        "verified": true,
+        "ci": "hr-portal-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000019",
+        "verified": true,
+        "ci": "hr-portal-db-01",
+        "owner": "Database Administration",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "hr-portal-app-01",
+        "verified": true,
+        "ci": "hr-portal-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000015",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      }
+    ],
     "critic": {
       "review": {
         "candidate_id": "C7",
@@ -2122,6 +2698,104 @@
         "causal_change_exists": true
       }
     },
+    "evidence": [
+      {
+        "kind": "change",
+        "ref": "CHG0000029",
+        "verified": true,
+        "ci": "api-gw-01",
+        "owner": "Integration Team",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "api-gw-01",
+        "verified": true,
+        "ci": "api-gw-01",
+        "owner": "Integration Team",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "crm-app-01",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "crm-app-01",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000865",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000028",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000028",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000020",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "crm-app-01",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "crm-app-01",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      }
+    ],
     "critic": {
       "review": {
         "candidate_id": "C8",
@@ -2361,6 +3035,88 @@
         "causal_change_exists": true
       }
     },
+    "evidence": [
+      {
+        "kind": "change",
+        "ref": "CHG0000024",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "vpn-gw-01",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "vpn-gw-01",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000654",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000654",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "vpn-gw-01",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000024",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000022",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0001328",
+        "verified": true,
+        "ci": "vpn-gw-01",
+        "owner": "Network Operations",
+        "supplier": null
+      }
+    ],
     "critic": {
       "review": {
         "candidate_id": "C10",
@@ -2556,6 +3312,72 @@
         "causal_change_exists": true
       }
     },
+    "evidence": [
+      {
+        "kind": "incident",
+        "ref": "INC0000491",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000881",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000020",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000020",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000022",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0000491",
+        "verified": true,
+        "ci": "crm-app-01",
+        "owner": "Application Support",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "idp-01",
+        "verified": true,
+        "ci": "idp-01",
+        "owner": "Identity and Access",
+        "supplier": null
+      }
+    ],
     "critic": {
       "review": {
         "candidate_id": "C11",
@@ -2745,6 +3567,64 @@
         "causal_change_exists": true
       }
     },
+    "evidence": [
+      {
+        "kind": "incident",
+        "ref": "INC0000603",
+        "verified": true,
+        "ci": "print-srv-01",
+        "owner": "Service Desk",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0001268",
+        "verified": true,
+        "ci": "print-srv-01",
+        "owner": "Service Desk",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "print-srv-01",
+        "verified": true,
+        "ci": "print-srv-01",
+        "owner": "Service Desk",
+        "supplier": null
+      },
+      {
+        "kind": "change",
+        "ref": "CHG0000021",
+        "verified": true,
+        "ci": "print-srv-01",
+        "owner": "Service Desk",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "print-srv-01",
+        "verified": true,
+        "ci": "print-srv-01",
+        "owner": "Service Desk",
+        "supplier": null
+      },
+      {
+        "kind": "log",
+        "ref": "print-srv-01",
+        "verified": true,
+        "ci": "print-srv-01",
+        "owner": "Service Desk",
+        "supplier": null
+      },
+      {
+        "kind": "incident",
+        "ref": "INC0001268",
+        "verified": true,
+        "ci": "print-srv-01",
+        "owner": "Service Desk",
+        "supplier": null
+      }
+    ],
     "critic": {
       "review": {
         "candidate_id": "C9",

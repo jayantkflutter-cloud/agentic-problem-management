@@ -38,6 +38,10 @@ change_details or a change summary, or incident text). For kind "log" the ref is
 "change" the ref is the change number. Your quotes will be machine-checked against the data; an invented or
 altered quote counts against you.
 
+get_incident may include supplier_reports: a third party's own root cause write-up, sometimes with a deep dive.
+Treat it as their account, not as fact. Test it against our changes and logs, and cite it with kind "supplier" and
+the report id as ref. Say in open_questions what to ask the supplier.
+
 You have only the tools listed to you. There is no incident search: work from the candidate's incident list, and
 do not report the missing search as an open question.
 

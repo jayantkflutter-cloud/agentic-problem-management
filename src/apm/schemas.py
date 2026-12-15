@@ -47,8 +47,8 @@ class TriageReport(BaseModel):
 
 
 class Evidence(BaseModel):
-    kind: Literal["change", "log", "incident", "cmdb"]
-    ref: str = Field(description="Change number, CI name (for logs and cmdb), or incident number")
+    kind: Literal["change", "log", "incident", "cmdb", "supplier"]
+    ref: str = Field(description="Change number, CI name (for logs and cmdb), incident number, or supplier report id")
     quote: str = Field(description="Text copied EXACTLY from the tool result, at least a few words")
     supports: str = Field(description="What this evidence shows")
 

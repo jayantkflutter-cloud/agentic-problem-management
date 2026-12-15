@@ -75,6 +75,9 @@ class ITSMStore:
         self.changes: list[dict] = self._jsonl(env / "changes.jsonl")  # used by later agents
         self.logs: list[dict] = self._jsonl(env / "logs.jsonl")  # used by later agents
         self.cmdb: list[dict] = json.loads((env / "cmdb.json").read_text(encoding="utf-8"))
+        # optional: what third parties have told us (their root cause write-up, and a deep dive if they share one)
+        path = env / "supplier_reports.jsonl"
+        self.supplier_reports: list[dict] = self._jsonl(path) if path.exists() else []
         self._by_number = {i["number"]: i for i in self.incidents}
         self._cmdb = {c["ci"]: c for c in self.cmdb}
 
@@ -133,7 +136,11 @@ class ITSMStore:
         i = self._by_number.get(number)
         if not i:
             return {"error": f"unknown incident {number}"}
-        return {k: v for k, v in i.items() if k != "problem_id"}
+        record = {k: v for k, v in i.items() if k != "problem_id"}
+        linked = [r for r in self.supplier_reports if number in r.get("incident_numbers", [])]
+        if linked:
+            record["supplier_reports"] = linked
+        return record
 
     def incident_counts(self, group_by: str, ci=None, service=None, since=None, until=None, min_count=1) -> dict:
         if group_by not in GROUP_KEYS:
@@ -280,11 +287,33 @@ class ITSMStore:
         elif kind == "cmdb":
             # search what the agent was shown, including the derived depended_on_by list
             hay = json.dumps(self.cmdb_lookup(ref)) if ref in self._cmdb else None
+        elif kind == "supplier":
+            r = next((r for r in self.supplier_reports if r["id"] == ref), None)
+            hay = f"{r.get('statement', '')} {r.get('deep_dive', '')}" if r else None
         else:
             return False, f"unknown evidence kind {kind}"
         if hay is None:
             return False, f"{kind} {ref} does not exist"
         return (q in " ".join(hay.lower().split()), "ok" if q in " ".join(hay.lower().split()) else "quote not found in record")
+
+    def evidence_owner(self, kind: str, ref: str) -> dict:
+        """Who holds a piece of evidence: the owning team from the CMDB, and the supplier if it is a third party's."""
+        ci, supplier = ref, None
+        if kind == "change":
+            ci = self.get_change(ref).get("ci")
+        elif kind == "incident":
+            ci = self._by_number.get(ref, {}).get("ci")
+        elif kind == "supplier":
+            report = next((r for r in self.supplier_reports if r["id"] == ref), {})
+            ci, supplier = report.get("ci"), report.get("supplier")
+        rec = self._cmdb.get(ci, {})
+        return {"ci": ci, "owner": rec.get("owner"), "supplier": supplier or rec.get("supplier")}
+
+    def first_logged(self, ci: str, quote: str) -> str | None:
+        """When a cited log line was first written."""
+        q = " ".join(quote.lower().split())
+        return min((r["ts"] for r in self.logs if r["ci"] == ci and q in " ".join(r["message"].lower().split())),
+                   default=None)
 
     def find_siblings(self, incident_numbers: list[str]) -> dict:
         """Incidents NOT in the given set that share a CI and an identical short description with one that is.

@@ -29,10 +29,11 @@ def vpn(truth):
     return next(p for p in truth["problems"] if p["id"] == "P-VPN-REKEY")
 
 
-def _rca(change, quote="sa-lifetime 28800 -> 3600"):
+def _rca(change, quote="sa-lifetime 28800 -> 3600", log="SA lifetime mismatch"):
     ev = Evidence(kind="change", ref=change or "vpn-gw-01", quote=quote, supports="s")
+    seen = [Evidence(kind="log", ref="vpn-gw-01", quote=log, supports="s")] if log else []
     return RCAReport(
-        candidate_id="C1", hypotheses=[Hypothesis(statement="h", confidence="high", supporting=[ev], how_tested="t")],
+        candidate_id="C1", hypotheses=[Hypothesis(statement="h", confidence="high", supporting=[ev, *seen], how_tested="t")],
         selected_root_cause="SA lifetime cut", causal_change=change, confidence="high",
         evidence_sufficiency="sufficient", five_whys=["x"], workaround="reconnect", permanent_fix="restore lifetime",
     )
@@ -72,7 +73,7 @@ def test_open_then_sign_off(env, vpn, tmp_path):
         gate.sign_off(out, "C1", " ALEX ")
     rec = gate.sign_off(out, "C1", "sam")
     assert rec["status"] == "known_error" and rec["known_error"]["permanent_fix"] == "restore lifetime"
-    assert rec["known_error"]["approved_by"] == "sam" and rec["known_error"]["owner"] == "Network Operations"
+    assert rec["known_error"]["approved_by"] == "sam" and rec["known_error"]["service_owner"] == "Network Operations"
     assert json.loads((out / "approval_queue.json").read_text())[0]["status"] == "known_error"
     assert gate.known_errors(out)[0]["incident_numbers"] == vpn["incident_numbers"]
     with pytest.raises(gate.GateError):

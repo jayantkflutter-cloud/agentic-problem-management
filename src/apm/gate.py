@@ -72,7 +72,8 @@ def checks(rca: dict | None, review: dict | None, incident_numbers: list[str], s
             flags.append(_flag("unknown_change", "block", f"{number} does not exist"))
         else:
             metrics = store.impact_metrics(incident_numbers)
-            if change["planned_start"] > metrics.get("first_seen", change["planned_start"]):
+            onset = _onset(incident_numbers, store)
+            if onset and change["planned_start"] > onset:
                 flags.append(_flag("cause_after_onset", "block", f"{number} is later than the first incident"))
             cis = metrics.get("cis", {})
             related = {c["number"] for ci in cis
@@ -80,6 +81,8 @@ def checks(rca: dict | None, review: dict | None, incident_numbers: list[str], s
             if number not in related:  # a warning only: the CMDB itself may be incomplete
                 flags.append(_flag("not_in_cmdb_path", "warn",
                                    f"{change['ci']} is not a recorded dependency of {', '.join(cis)}"))
+    if number is not None:
+        flags += _timing_and_supplier(report, number, store)
     if report["confidence"] == "high" and report["evidence_sufficiency"] != "sufficient":
         flags.append(_flag("overconfident", "warn", "high confidence without sufficient evidence"))
     if not review or "review" not in review:
@@ -89,6 +92,37 @@ def checks(rca: dict | None, review: dict | None, incident_numbers: list[str], s
     elif review["review"]["verdict"] != "approve":
         flags.append(_flag("critic_" + review["review"]["verdict"], "block", review["review"]["summary"]))
     return flags
+
+
+def _onset(incident_numbers: list[str], store: ITSMStore) -> str | None:
+    """Earliest known failure. Uses `failed_at` where the service desk captured it, else when it was reported."""
+    found = [store.get_incident(n) for n in incident_numbers]
+    return min((i.get("failed_at") or i["opened_at"] for i in found if "opened_at" in i), default=None)
+
+
+def _timing_and_supplier(report: dict, number: str, store: ITSMStore) -> list[dict]:
+    supporting = [e for h in report["hypotheses"] for e in h["supporting"]]
+    if not supporting:
+        return []  # already blocked as no_evidence
+    flags = []
+    start = store.get_change(number).get("planned_start")
+    logged = [store.first_logged(e["ref"], e["quote"]) for e in supporting if e["kind"] == "log"]
+    if not (start and any(t and t >= start for t in logged)):
+        flags.append(_flag("failure_time_unconfirmed", "block",
+                           "no cited log line first appears after the change; ticket times show when it was "
+                           "reported, not when it failed"))
+    theirs = [e for e in supporting if e["kind"] == "supplier"]
+    if theirs and not any(e["kind"] == "log" for e in supporting):
+        flags.append(_flag("supplier_claim_only", "block",
+                           "the cause rests on the supplier's account with nothing in our logs to back it"))
+    return flags
+
+
+def _cause_owner(number: str | None, store: ITSMStore) -> dict:
+    change = store.get_change(number) if number else {}
+    if "ci" not in change:
+        return {}
+    return {**store.evidence_owner("change", number), "implemented_by": change.get("implemented_by")}
 
 
 def _duplicate_of(incident_numbers: list[str], known: list[dict]) -> str | None:
@@ -138,13 +172,16 @@ def build_queue(out_dir: str | Path, env_dir: str | Path, known_records: str | P
         if not cand:
             continue
         record = _record_for(records, cid)
+        entry = rca.get(cid)
+        evidence = verify_rca(RCAReport.model_validate(entry["report"]), store)["evidence"] if entry else []
         queue.append({
             "candidate_id": cid,
             "status": record["status"] if record else "pending_approval",
             "duplicate_of": _duplicate_of(cand["incident_numbers"], known),
             "candidate": cand,
             "triage": t,
-            "rca": rca.get(cid),
+            "rca": entry,
+            "evidence": evidence,
             "critic": reviews.get(cid),
             "checks": checks(rca.get(cid), reviews.get(cid), cand["incident_numbers"], store),
         })
@@ -290,7 +327,9 @@ def sign_off(out_dir, candidate_id: str, by: str, note: str | None = None, overr
     record["known_error"] = {
         "symptoms": record["title"],
         "ci": record["ci"],
-        "owner": store.cmdb_lookup(record["ci"]).get("owner"),
+        "service_owner": store.cmdb_lookup(record["ci"]).get("owner"),  # who runs what users lost
+        "cause_owner": _cause_owner(report["causal_change"], store),  # who has to fix it
+        "evidence": verify_rca(RCAReport.model_validate(report), store)["evidence"],
         "cause": report["selected_root_cause"],
         "causal_change": report["causal_change"],
         "confidence": report["confidence"],

@@ -25,8 +25,28 @@ candidate --open--> open --signoff--> known_error --fix--> fix_implemented --clo
 | `--known` flags candidates already on file | one record per problem |
 
 ## Known error record
-Symptoms, CI, owner group, cause, causal change, confidence, workaround, permanent fix, created date, reviewer and
+Symptoms, CI, service owner, cause owner, owned evidence, cause, causal change, confidence, workaround, permanent fix, created date, reviewer and
 approver. `python -m apm.cli kedb` lists them.
+
+## Evidence ownership and suppliers
+Every piece of evidence is stamped, in code, with the team that owns it and the supplier if it belongs to a third
+party. The known error record names the **service owner** (what users lost) separately from the **cause owner** (who
+has to fix it), so a handoff goes to the right party.
+
+To mark a component as a supplier's, add `"supplier": "Name"` to its CMDB entry. A supplier's write-up goes in an
+optional `supplier_reports.jsonl` beside the incidents, one per line:
+
+```json
+{"id": "SUP0001", "supplier": "Acme", "ci": "api-gw-01", "incident_numbers": ["INC0000001"],
+ "statement": "Their root cause, to the best of their knowledge", "deep_dive": "Optional detail they share"}
+```
+
+The agents see it with the linked incidents, as the supplier's account to be tested. A cause resting on it with no
+log of ours to back it is blocked.
+
+## Failure time and report time
+A ticket shows when someone reported a failure, not when it happened. Sign-off is blocked unless a cited log line
+first appears after the change. Where the service desk records `failed_at` on an incident, the timing check uses it.
 
 ## Measures
 `python -m apm.cli metrics`: candidates awaiting a decision, records by status and priority, incidents covered,
