@@ -166,9 +166,9 @@ class ITSMStore:
         return {**rec, "depended_on_by": sorted(c["ci"] for c in self.cmdb if ci in c["depends_on"])}
 
     @staticmethod
-    def started(incident: dict) -> str:
-        """Best known start of the issue: `started_at` where captured, else when it was reported."""
-        return incident.get("started_at") or incident["opened_at"]
+    def observed(incident: dict) -> str:
+        """Earliest time on the ticket: `first_observed_at` where captured, else when it was reported."""
+        return incident.get("first_observed_at") or incident["opened_at"]
 
     def impact_metrics(self, incident_numbers: list[str]) -> dict:
         found = [self._by_number[n] for n in dict.fromkeys(incident_numbers) if n in self._by_number]
@@ -192,8 +192,8 @@ class ITSMStore:
             "incident_count": len(found),
             "distinct_days": len(days),
             "weeks_active": len(weeks),
-            "first_started": min(self.started(i) for i in found),
-            "start_time_recorded": sum(bool(i.get("started_at")) for i in found),
+            "first_observed": min(self.observed(i) for i in found),
+            "observed_time_recorded": sum(bool(i.get("first_observed_at")) for i in found),
             "first_seen": opened[0].strftime(_FMT),  # first report
             "last_seen": opened[-1].strftime(_FMT),
             "mean_gap_between_active_days": round(sum(gaps) / len(gaps), 1) if gaps else None,

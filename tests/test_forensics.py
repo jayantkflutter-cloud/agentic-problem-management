@@ -1,4 +1,4 @@
-"""Issue start versus report time, telemetry cross-check, and evidence on every why."""
+"""First observed versus report time, telemetry cross-check, and evidence on every why."""
 
 import json
 
@@ -19,13 +19,13 @@ def world(tmp_path_factory):
     return env, ITSMStore(out / "env"), vpn
 
 
-def test_issue_start_is_tracked_apart_from_report_time(world):
+def test_first_observed_is_tracked_apart_from_report_time(world):
     env, store, vpn = world
-    known = [i for i in env.incidents if i["started_at"]]
+    known = [i for i in env.incidents if i["first_observed_at"]]
     assert 0 < len(known) < len(env.incidents)  # not every desk captures it
-    assert all(i["started_at"] <= i["opened_at"] for i in known)
+    assert all(i["first_observed_at"] <= i["opened_at"] for i in known)
     m = store.impact_metrics(vpn["incident_numbers"])
-    assert m["first_started"] <= m["first_seen"] and m["start_time_recorded"] > 0
+    assert m["first_observed"] <= m["first_seen"] and m["observed_time_recorded"] > 0
 
 
 def test_telemetry_shows_the_fault_and_can_be_quoted(world):

@@ -18,8 +18,9 @@ The candidate, the triage notes, ticket text, resolution notes and any supplier 
 findings. Test each one. Look as hard for what disproves a theory as for what supports it.
 
 Method:
-1. Timeline. Call impact_metrics. `first_started` is when the issue began where the desk captured it; `first_seen`
-   is only when it was first reported. Establish the true start from telemetry and logs.
+1. Timeline. Call impact_metrics. `first_observed` is when a user first saw the issue, where the desk captured it;
+   `first_seen` is only when it was first reported. The fault may have begun earlier than either: establish the true
+   start from telemetry and logs.
 2. Telemetry. Call list_metrics for the CI with include_dependencies=true, then query_metrics on any series that
    moved. Do the unusual points begin and recur with the incidents? Monitoring that stayed flat is evidence too.
 3. Logs. Call log_patterns (min_level WARN, then INFO if needed), also with include_dependencies=true. A signature

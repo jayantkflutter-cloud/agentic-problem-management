@@ -93,6 +93,6 @@ def test_ticket_times_alone_do_not_confirm_when_it_failed(env, vpn):
 
 def test_captured_failure_time_beats_report_time(env, vpn):
     rows = [json.loads(x) for x in (env / "incidents.jsonl").read_text().splitlines()]
-    next(r for r in rows if r["number"] == vpn["incident_numbers"][-1])["started_at"] = "2026-01-05T00:00:00Z"
+    next(r for r in rows if r["number"] == vpn["incident_numbers"][-1])["first_observed_at"] = "2026-01-05T00:00:00Z"
     (env / "incidents.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     assert "cause_after_onset" in _codes(vpn, _rca(vpn, _evidence(*LOG)), ITSMStore(env))

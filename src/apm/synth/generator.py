@@ -316,13 +316,13 @@ def generate(seed: int = 42, days: int = 90, noise_incidents: int | None = None,
     # Number incidents chronologically and map ground truth
     incidents.sort(key=lambda r: r["opened_at"])
     truth_incidents: dict[str, list[str]] = {sc.id: [] for sc in scenarios}
-    # When the issue started, as distinct from when it was reported (opened_at). Desks often do not capture it.
+    # When the user first saw the issue, as distinct from when it was reported (opened_at). Often left blank.
     clock = random.Random(f"{seed}-started")
     for row in incidents:
         opened = datetime.strptime(row["opened_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
         event = row.pop("_event", None) or opened - timedelta(minutes=clock.randint(2, 40))
         started = event + (opened - event) * clock.uniform(0, 0.5)
-        row["started_at"] = None if clock.random() < 0.15 else _iso(started)
+        row["first_observed_at"] = None if clock.random() < 0.15 else _iso(started)
     for i, row in enumerate(incidents, start=1):
         row["number"] = f"INC{i:07d}"
         sid = incident_scenario[row.pop("_tmp")]

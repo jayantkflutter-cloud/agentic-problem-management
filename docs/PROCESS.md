@@ -47,10 +47,11 @@ log of ours to back it is blocked.
 ## Ticket data is a starting point
 | Time | Field | Meaning |
 |---|---|---|
-| Issue start | `started_at` | when the fault actually began, where it was captured |
-| Issue reported | `opened_at` | when someone told the service desk |
+| First observed | `first_observed_at` | when the user first saw the issue, where it was captured |
+| Reported | `opened_at` | when someone told the service desk |
 
-Timing is checked against the start time, falling back to the report time, and confirmed from telemetry or logs.
+The incident form should ask both. The fault may have begun before anyone saw it, so timing is checked against the
+first observed time, falling back to the report time, and confirmed from telemetry or logs.
 
 ## Root cause forensics
 - The Investigator treats ticket text, triage notes and supplier accounts as claims to test.

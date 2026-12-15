@@ -96,9 +96,9 @@ def checks(rca: dict | None, review: dict | None, incident_numbers: list[str], s
 
 
 def _onset(incident_numbers: list[str], store: ITSMStore) -> str | None:
-    """Earliest known start of the issue, falling back to report time where the start was not captured."""
+    """Earliest time the issue was observed, falling back to report time where that was not captured."""
     found = [store.get_incident(n) for n in incident_numbers]
-    return min((store.started(i) for i in found if "opened_at" in i), default=None)
+    return min((store.observed(i) for i in found if "opened_at" in i), default=None)
 
 
 def _timing_and_supplier(report: dict, number: str, store: ITSMStore) -> list[dict]:
